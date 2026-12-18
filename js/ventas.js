@@ -16,7 +16,7 @@ async function cargarInicio(){
   }catch(e){
     const l=document.getElementById('ventas-hoy-lista');
     if(!previo){
-      if(l) l.innerHTML='<div class="vacio"><span class="ico">❌</span>Sin conexión · '+e.message+'</div>';
+      if(l) l.innerHTML='<div class="vacio"><span class="ico">❌</span>Sin conexión · '+esc(e.message)+'</div>';
     }else{
       // Hay algo en pantalla, pero es de la última vez: hay que decirlo.
       toast('Sin conexión · mostrando lo último guardado','error');
@@ -336,7 +336,7 @@ async function guardarVenta(){
 
   btn.disabled=true; btn.innerHTML='<span class="spin"></span>Guardando...';
   try{
-    await apiPost('registrarPedido',{fecha,cliente,forma_pago,monto_pagado,total,descripcion,items,operador:operadorActual});
+    await apiPost('registrarPedido',{fecha,cliente,forma_pago,monto_pagado,total,descripcion,items});
     cerrarModal('modal-confirmar');
     toast('✅ Pedido guardado','exito');
     carrito=[{producto:'',precio_unitario:0,unidad:'kg',kg:'',monto:''}];

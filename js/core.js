@@ -1,7 +1,14 @@
 // ==========================================
 // CONFIG
 // ==========================================
-const API = 'https://script.google.com/macros/s/AKfycbyFQZz8DgsMEfJlCYgOYZrdIK8PvTIIMBgXgCSFxRfjkVd_v1GtMNoWaIjXdVRQRumzlg/exec';
+const SUPABASE_URL    = 'https://yhqwauhketdyelusqkpi.supabase.co';
+const SUPABASE_KEY    = 'sb_publishable_U3764InF9YZdLldlcfvigQ_w7yYah51';   // clave publicable: es pública por diseño
+const DOMINIO_USUARIOS = 'quesos.invalid';   // "juan" entra como juan@quesos.invalid (TLD reservado, no registrable)
+
+// Cliente con sesión persistente (localStorage) y renovación automática del token.
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'quesos-auth' }
+});
 
 // ==========================================
 // ÍCONOS (SVG de línea, reemplazan a los emojis en botones)
@@ -72,20 +79,16 @@ let _histCR = [];              // compras renderizadas en Historial
 let _ultimaCompraTicket = null; // última compra guardada (para su ticket)
 
 // ==========================================
-// OPERADORES
+// SESIÓN / OPERADOR
 // ==========================================
-const OP_KEY     = 'quesos-operador';
-const OP_DEFAULT = ['Silvana', 'Juan', 'Santi', 'Pollo', 'Bruno'];
-
+// El operador ya no se elige: es el usuario con el que se entró (lo dice el
+// servidor con getSesion). El servidor además ignora cualquier "operador"
+// que mande el cliente.
 let operadorActual = '';
-let operadoresCache = [...OP_DEFAULT];  // default hasta que llegue la API
-
-function seleccionarOperador(nombre) {
-  operadorActual = nombre;
-  localStorage.setItem(OP_KEY, nombre);
-  actualizarChipOperador();
-  cerrarModal('modal-operador');
-}
+let rolActual = '';
+let _miEmail = '';   // email de la sesión (para no dejar que un admin se desactive a sí mismo)
+let _saliendo = false;   // true mientras se cierra sesión a propósito
+let _modoSinSesion = false;   // arrancó con sesión guardada pero sin poder renovarla (sin señal)
 
 function actualizarChipOperador() {
   const val = operadorActual || '—';
@@ -93,80 +96,116 @@ function actualizarChipOperador() {
   if (chipSide) chipSide.textContent = val;
 }
 
-function renderListaOperadores(forzado) {
-  const cont = document.getElementById('op-lista');
-  const lista = operadoresCache.length ? operadoresCache : OP_DEFAULT;
-  cont.innerHTML = '';
-  lista.forEach(n => {
+function abrirModalSesion() {
+  document.getElementById('ses-nombre').textContent = operadorActual || '—';
+  document.getElementById('ses-rol').textContent = rolActual === 'admin' ? 'Administrador' : (rolActual ? 'Operador' : '—');
+  const caja = document.getElementById('ses-usuarios');
+  if (caja) {
+    caja.style.display = rolActual === 'admin' ? 'block' : 'none';
+    if (rolActual === 'admin') cargarUsuariosAdmin();
+  }
+  abrirModal('modal-sesion');
+}
+
+// Lista de usuarios (solo admin): activar / desactivar.
+async function cargarUsuariosAdmin() {
+  const cont = document.getElementById('ses-usuarios-lista');
+  if (!cont) return;
+  cont.textContent = 'Cargando...';
+  let lista;
+  try { lista = await apiGet('listarUsuarios', {}); }
+  catch (e) { cont.textContent = 'No se pudo cargar: ' + (e.message || 'error'); return; }
+  cont.textContent = '';
+  const miEmail = (_miEmail || '').toLowerCase();
+  (lista || []).forEach(u => {
+    const propio = String(u.email || '').toLowerCase() === miEmail || (!miEmail && u.nombre === operadorActual);
     const fila = document.createElement('div');
-    fila.style.cssText = 'display:flex;gap:8px;align-items:center';
-
-    const btn = document.createElement('button');
-    const activo = operadorActual === n;
-    btn.style.cssText = [
-      'flex:1;padding:16px;border-radius:var(--radio);font-size:16px;cursor:pointer;text-align:left',
-      activo ? 'border:2px solid var(--azul-c);background:var(--azul-s);color:var(--azul);font-weight:700'
-             : 'border:2px solid var(--borde);background:var(--gris-c);color:var(--texto);font-weight:400'
-    ].join(';');
-    btn.textContent = (activo ? '✓ ' : '') + n;
-    btn.onclick = () => seleccionarOperador(n);
-    fila.appendChild(btn);
-
-    if (!forzado) {
-      const del = document.createElement('button');
-      del.style.cssText = 'padding:12px;border:2px solid var(--rojo-s);border-radius:var(--radio);background:var(--rojo-s);color:var(--rojo);font-size:18px;cursor:pointer;line-height:1';
-      del.innerHTML = svgIcon('trash', 18);
-      del.setAttribute('aria-label', 'Eliminar ' + n);
-      del.onclick = () => eliminarOperador(n);
-      fila.appendChild(del);
-    }
-
+    fila.style.cssText = 'display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--borde)';
+    const info = document.createElement('div');
+    info.style.cssText = 'flex:1;min-width:0';
+    const n = document.createElement('div');
+    n.style.cssText = 'font-weight:700;color:var(--titulo)';
+    n.textContent = u.nombre || '—';
+    const d = document.createElement('div');
+    d.style.cssText = 'font-size:13px;color:var(--texto);opacity:.75;overflow:hidden;text-overflow:ellipsis';
+    d.textContent = (u.email || '') + ' · ' + (u.rol === 'admin' ? 'Administrador' : 'Operador');
+    info.appendChild(n); info.appendChild(d);
+    const b = document.createElement('button');
+    b.className = 'btn ' + (u.activo ? 'btn-p' : 'btn-s');
+    b.style.cssText = 'width:auto;padding:8px 14px;font-size:14px';
+    b.textContent = u.activo ? 'Activo' : 'Inactivo';
+    if (propio) { b.disabled = true; b.title = 'No podés desactivarte a vos mismo'; b.style.opacity = '.6'; }
+    b.onclick = async () => {
+      b.disabled = true;
+      try { await apiPost('activarUsuario', { email: u.email, activo: !u.activo }); }
+      catch (e) { alert(e.message || 'No se pudo cambiar'); }
+      cargarUsuariosAdmin();
+    };
+    fila.appendChild(info); fila.appendChild(b);
     cont.appendChild(fila);
   });
 }
 
-function abrirSelectorOperador(forzado = false) {
-  renderListaOperadores(forzado);
-  document.getElementById('op-gestion').style.display = forzado ? 'none' : 'block';
-  document.getElementById('op-titulo').textContent = forzado ? '¿Quién va a usar la app?' : 'Cambiar operador';
-  document.getElementById('btn-cerrar-op').style.display = forzado ? 'none' : 'block';
-  abrirModal('modal-operador');
+async function cerrarSesion() {
+  _saliendo = true;
+  // scope 'local': cierra aunque no haya señal (no depende del servidor)
+  try { await sb.auth.signOut({ scope: 'local' }); } catch (e) { console.warn('signOut:', e && e.message); }
+  try { localStorage.removeItem('quesos-operador'); } catch (e) {}
+  _lsBorrarTodo();   // caché local de datos (prefijo qc-): no debe quedar para el próximo usuario
+  location.reload();
 }
 
-async function agregarOperador() {
-  const inp = document.getElementById('op-nuevo');
-  const nombre = inp.value.trim();
-  if (!nombre) { toast('Ingresá un nombre', 'error'); return; }
-  if (operadoresCache.includes(nombre)) { toast('Ya existe ese operador', 'error'); return; }
-  const nuevaLista = [...operadoresCache, nombre];
-  await _guardarOperadoresAPI(nuevaLista);
-  inp.value = '';
-  toast('✅ ' + nombre + ' agregado', 'exito');
+// ---------- LOGIN ----------
+function _emailDeUsuario(u) {
+  u = String(u || '').trim().toLowerCase().replace(/\s+/g, '');
+  if (!u) return '';
+  return u.indexOf('@') >= 0 ? u : u + '@' + DOMINIO_USUARIOS;
 }
 
-async function eliminarOperador(nombre) {
-  if (!confirm(`¿Eliminar a ${nombre} de la lista?\n\nSus movimientos anteriores no se borran.`)) return;
-  let nuevaLista = operadoresCache.filter(n => n !== nombre);
-  if (nuevaLista.length === 0) nuevaLista = [...OP_DEFAULT];
-  await _guardarOperadoresAPI(nuevaLista);
-  if (operadorActual === nombre) {
-    operadorActual = '';
-    localStorage.removeItem(OP_KEY);
-    actualizarChipOperador();
-  }
+function mostrarLogin(msg) {
+  const err = document.getElementById('login-error');
+  if (err) { err.textContent = msg || ''; err.style.display = msg ? 'block' : 'none'; }
+  const btn = document.getElementById('btn-login');
+  if (btn) { btn.disabled = false; btn.textContent = 'Entrar'; }
+  const m = document.getElementById('modal-login');
+  if (m && !m.classList.contains('visible')) abrirModal('modal-login');
 }
 
-async function _guardarOperadoresAPI(lista) {
+async function hacerLogin() {
+  const email = _emailDeUsuario(document.getElementById('login-usuario').value);
+  const clave = document.getElementById('login-clave').value;
+  const err = document.getElementById('login-error');
+  const btn = document.getElementById('btn-login');
+  err.style.display = 'none';
+  if (!email || !clave) { err.textContent = 'Ingresá usuario y contraseña'; err.style.display = 'block'; return; }
+  btn.disabled = true; btn.textContent = 'Entrando...';
   try {
-    toast('Guardando...', 'guardando');
-    await apiPost('guardarOperadores', { lista });
-    operadoresCache = lista;
-    renderListaOperadores(false);
-    toast('✅ Guardado', 'exito');
-  } catch(e) {
-    console.error('guardarOperadores error:', e);
-    toast('Error: ' + (e.message || 'no se pudo guardar'), 'error');
+    const { error } = await sb.auth.signInWithPassword({ email, password: clave });
+    if (error) {
+      const m = String(error.message || '');
+      let txt;
+      if (/invalid login|invalid credentials|invalid_credentials/i.test(m) || error.status === 400) txt = 'Usuario o contraseña incorrectos';
+      else if (/fetch|network|failed/i.test(m) || error.status === 0 || !error.status) txt = 'Sin conexión';
+      else if (error.status === 429) txt = 'Demasiados intentos. Esperá un momento y probá de nuevo';
+      else txt = 'No se pudo entrar. Probá de nuevo';
+      err.textContent = txt; err.style.display = 'block';
+      btn.disabled = false; btn.textContent = 'Entrar';
+      return;
+    }
+  } catch (e) {
+    err.textContent = 'Sin conexión'; err.style.display = 'block';
+    btn.disabled = false; btn.textContent = 'Entrar';
+    return;
   }
+  // Entró: se recarga para arrancar limpio con la sesión nueva.
+  location.reload();
+}
+
+// Errores que significan "no hay sesión válida" (vencida, revocada, usuario inactivo).
+function _esErrorSesion(e) {
+  const m = (e && e.message) || '';
+  return /no autorizado|jwt|invalid.*token|refresh_token|not authenticated|auth session missing/i.test(m)
+      || (e && (e.status === 401 || e.code === 'PGRST301' || e.code === 'PGRST303'));
 }
 
 // ==========================================
@@ -224,37 +263,96 @@ function _lsBorrarTodo(){
 }
 
 // ---------- LECTURA CRUDA ----------
-// Con timeout: si la señal está mal, falla en 12 s en vez de quedar colgado.
+// Todo pasa por la función RPC `api(accion, p)` de Supabase, que devuelve
+// directamente los datos. Con timeout: si la señal está mal, falla en 12 s
+// en vez de quedar colgado.
+let _suprimirLogin = false;   // init lo prende mientras consulta getSesion (él decide qué mostrar)
+function _errorApi(error, abortado){
+  if(abortado) return new Error('La conexión tardó demasiado');
+  const m = String((error && error.message) || '');
+  const e = new Error(m);
+  if(error && error.name === 'AbortError') return new Error('La conexión tardó demasiado');
+  if(_esErrorSesion(error) && _modoSinSesion){ return new Error('Sin conexión'); }
+  if(_esErrorSesion(error)){ if(!_suprimirLogin) mostrarLogin('Tu sesión venció. Entrá de nuevo.'); e.sesion = true; e.message = m || 'No autorizado'; return e; }
+  // Falla de red: supabase-js la devuelve como error sin código de Postgres.
+  if(error && !error.code && /fetch|network|load failed|failed to|abort/i.test(m)) return new Error('Sin conexión');
+  return e.message ? e : new Error('Error del servidor');
+}
+
 async function apiGet(accion, params={}, ms=12000){
-  const qs = new URLSearchParams({accion,...params}).toString();
   const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-  const reloj = ctrl ? setTimeout(()=>ctrl.abort(), ms) : null;
-  let r;
+  let vencio = false;
+  const reloj = ctrl ? setTimeout(()=>{ vencio = true; ctrl.abort(); }, ms) : null;
+  let res;
   try{
-    r = await fetch(`${API}?${qs}`, ctrl ? {signal:ctrl.signal} : undefined);
+    let q = sb.rpc('api', {accion, p: params||{}});
+    if(ctrl) q = q.abortSignal(ctrl.signal);
+    res = await q;
   }catch(e){
     if(reloj) clearTimeout(reloj);
-    if(e && e.name === 'AbortError') throw new Error('La conexión tardó demasiado');
-    throw new Error('Sin conexión');
+    throw _errorApi(e, vencio);
   }
   if(reloj) clearTimeout(reloj);
-  if(!r.ok) throw new Error('Error de red ('+r.status+')');
-  const d = await r.json();
-  if(!d.ok) throw new Error(d.error||'Error del servidor');
-  return d.datos;
+  if(res.error) throw _errorApi(res.error, vencio);
+  return res.data;
 }
 
 // ---------- ESCRITURA ----------
 // A propósito SIN timeout: cortar un POST que ya llegó al servidor haría creer
 // que no se guardó, y una venta registrada dos veces es peor que una espera.
-async function apiPost(accion, datos) {
-  const payload = Object.assign({operador: operadorActual}, datos||{});
-  const r = await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({accion,datos:payload})});
-  if (!r.ok) throw new Error('Error de red ('+r.status+')');
-  const d = await r.json();
-  if (!d.ok) throw new Error(d.error||'Error del servidor');
-  invalidarCache(accion);
-  return d.datos;
+// Anti doble toque: si ya hay en vuelo la misma acción con el mismo payload,
+// se devuelve esa misma promesa en vez de mandar otra escritura.
+const _postsEnVuelo = {};
+// Reintento seguro: clave (accion + payload SIN _idem) -> _idem. Si una escritura
+// falla por red, la clave queda: si el operador toca de nuevo con los mismos datos
+// se reutiliza el mismo _idem y el servidor reconoce el reintento (no duplica).
+// Al terminar bien o con error del servidor se libera, así dos ventas idénticas
+// legítimas seguidas funcionan.
+const _idemPendiente = {};
+
+function _uuid() {
+  if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
+  const b = new Uint8Array(16);
+  crypto.getRandomValues(b);
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+  return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+}
+
+function apiPost(accion, datos) {
+  const payload = datos || {};
+  // La clave NO incluye _idem (si no, nunca coincidiría).
+  const clave = accion + '|' + JSON.stringify(payload);
+  if (_postsEnVuelo[clave]) return _postsEnVuelo[clave];
+  // _idem: identifica la operación; el servidor no la ejecuta dos veces si se reintenta.
+  const idem = _idemPendiente[clave] || (_idemPendiente[clave] = _uuid());
+  const enviado = Object.assign({}, payload, { _idem: idem });
+  const esperas = [1500, 4000];   // reintentos automáticos ante error de red
+  const p = (async () => {
+    for (let intento = 0; ; intento++) {
+      let err = null, res = null;
+      try { res = await sb.rpc('api', {accion, p: enviado}); }
+      catch (e) { err = _errorApi(e, false); }
+      if (!err && res.error) err = _errorApi(res.error, false);
+      if (!err) {
+        delete _idemPendiente[clave];
+        invalidarCache(accion);
+        return res.data;
+      }
+      if (err.message === 'Sin conexión' && intento < esperas.length) {
+        await new Promise(r => setTimeout(r, esperas[intento]));
+        continue;
+      }
+      // Red caída: se conserva el _idem para un reintento manual. Otro error: se libera.
+      if (err.message !== 'Sin conexión') delete _idemPendiente[clave];
+      throw err;
+    }
+  })();
+  _postsEnVuelo[clave] = p;
+  const limpiar = () => { delete _postsEnVuelo[clave]; };
+  p.then(limpiar, limpiar);
+  return p;
 }
 
 // ---------- PEDIDO DEDUPLICADO ----------
@@ -319,8 +417,7 @@ const _ENSUCIA = {
   eliminarCliente:   ['getClientes','getBootstrap'],
   agregarProveedor:  ['getProveedores','getBootstrap'],
   editarProveedor:   ['getProveedores','getBootstrap'],
-  eliminarProveedor: ['getProveedores','getBootstrap'],
-  guardarOperadores: ['getOperadores','getBootstrap']
+  eliminarProveedor: ['getProveedores','getBootstrap']
   // renombrar* y todo lo de ventas/compras/pagos/devoluciones cae en "todo".
 };
 
@@ -368,20 +465,18 @@ async function cargarMaestros(){
       _sembrar('getProductos',   {}, b.productos);
       _sembrar('getClientes',    {}, b.clientes);
       _sembrar('getProveedores', {}, b.proveedores);
-      _sembrar('getOperadores',  {}, b.operadores);
       return b;
     }catch(e){
       if(!_esDesconocida(e)) throw e;
       _marcarNoSoportado('getBootstrap');
     }
   }
-  const [prods, clis, provs, ops] = await Promise.all([
+  const [prods, clis, provs] = await Promise.all([
     apiGetCached('getProductos'),
     apiGetCached('getClientes'),
-    apiGetCached('getProveedores'),
-    apiGetCached('getOperadores').catch(()=>null)
+    apiGetCached('getProveedores')
   ]);
-  return {productos:prods, clientes:clis, proveedores:provs, operadores:ops};
+  return {productos:prods, clientes:clis, proveedores:provs};
 }
 
 // Feed del inicio: ventas del día + compras del día.

@@ -210,7 +210,7 @@ async function guardarAbono(){
   if(!(monto>0)){toast('Ingresá un monto válido','error');return;}
   toast('Guardando...','guardando');
   try{
-    await apiPost('registrarPagoCliente',{cliente,monto,fecha,nota,operador:operadorActual});
+    await apiPost('registrarPagoCliente',{cliente,monto,fecha,nota});
     cerrarModal('modal-abono');
     ocultarToast(); toast('✅ Abono registrado','exito');
     cargarDeudas('clientes');
@@ -224,7 +224,7 @@ async function guardarAbonoProv(){
   if(!(monto>0)){toast('Ingresá un monto válido','error');return;}
   toast('Guardando...','guardando');
   try{
-    await apiPost('registrarPagoProveedor',{proveedor,monto,fecha,operador:operadorActual});
+    await apiPost('registrarPagoProveedor',{proveedor,monto,fecha});
     cerrarModal('modal-abono-prov');
     ocultarToast(); toast('✅ Pago registrado','exito');
     cargarDeudas('proveedores');

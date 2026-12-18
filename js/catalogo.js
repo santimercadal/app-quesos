@@ -13,7 +13,7 @@ async function cargarProductos(){
     productos=await apiGetCached('getProductos');
     _pintarProductos();
   }catch(e){
-    if(!(previo && previo.length)) cont.innerHTML='<div class="vacio"><span class="ico">❌</span>'+e.message+'</div>';
+    if(!(previo && previo.length)) cont.innerHTML='<div class="vacio"><span class="ico">❌</span>'+esc(e.message)+'</div>';
   }
 }
 
@@ -115,7 +115,7 @@ async function cargarClientes(){
     // Respetar lo que ya haya escrito en el buscador mientras esperaba.
     renderClientesLista(bq ? bq.value : '');
   }catch(e){
-    if(!(previo && previo.length)) cont.innerHTML='<div class="vacio"><span class="ico">❌</span>'+e.message+'</div>';
+    if(!(previo && previo.length)) cont.innerHTML='<div class="vacio"><span class="ico">❌</span>'+esc(e.message)+'</div>';
   }
 }
 function filtrarClientes(q){ renderClientesLista(q); }
@@ -156,10 +156,11 @@ function abrirModalCliente(c){
 
 async function confirmarEliminarCliente(){
   const nombre=_origNombre||document.getElementById('cli-nombre').value;
-  if(!confirm(`¿Eliminar a ${nombre} del listado de clientes?\n\nSus ventas anteriores no se borran.`)) return;
+  const apellido=_origNombre?_origApellido:document.getElementById('cli-apellido').value.trim();
+  if(!confirm(`¿Eliminar a ${[nombre,apellido].filter(Boolean).join(' ')} del listado de clientes?\n\nSus ventas anteriores no se borran.`)) return;
   toast('Eliminando...','guardando');
   try{
-    await apiPost('eliminarCliente',{nombre});
+    await apiPost('eliminarCliente',{nombre,apellido});
     cerrarModal('modal-cliente'); ocultarToast();
     toast('✅ Cliente eliminado','exito');
     cargarClientes();

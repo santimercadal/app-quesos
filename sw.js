@@ -1,8 +1,8 @@
 // Service Worker — App Quesos
 // Permite instalar la app en el celular y que funcione offline.
 
-const CACHE = 'quesos-v24';
-const ARCHIVOS = ['./', './index.html', './style.css', './iso.png', './js/core.js', './js/ventas.js', './js/compras.js', './js/deudas.js', './js/catalogo.js', './js/reportes.js', './js/gestion.js', './js/extras.js', './js/tickets.js', './js/init.js', './manifest.json', './logo-192.png', './logo-512.png'];
+const CACHE = 'quesos-v27';
+const ARCHIVOS = ['./', './index.html', './style.css', './iso.png', './js/vendor/supabase.js', './js/core.js', './js/ventas.js', './js/compras.js', './js/deudas.js', './js/catalogo.js', './js/reportes.js', './js/gestion.js', './js/extras.js', './js/tickets.js', './js/init.js', './manifest.json', './logo-192.png', './logo-512.png'];
 
 // Archivos de texto: son los únicos que comparamos para detectar una versión
 // nueva. Las imágenes se sirven del caché y se renuevan cuando sube CACHE.
@@ -27,7 +27,7 @@ self.addEventListener('activate', e => {
 });
 
 // Estrategia de red:
-//  - API (Apps Script): siempre red, datos en tiempo real.
+//  - API (Supabase): siempre red, datos en tiempo real.
 //  - App shell (HTML/CSS/JS/iconos): CACHE-FIRST con revalidacion.
 //    Antes era network-first: la app bajaba sus 13 archivos de GitHub Pages
 //    ANTES de arrancar, y con senal floja se quedaba esperando timeouts. Ahora
@@ -38,8 +38,8 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
-  // Llamadas al Apps Script: siempre red (datos en tiempo real)
-  if (req.url.includes('script.google.com')) return;
+  // Supabase (API y auth): siempre red, nunca se cachea
+  if (new URL(req.url).hostname.endsWith('.supabase.co')) return;
   e.respondWith(responder(req));
 });
 

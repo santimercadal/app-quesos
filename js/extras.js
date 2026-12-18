@@ -8,6 +8,10 @@ const HIST_META={
   registrarCompra:{ico:'📦',label:'Compra'},
   editarCompra:{ico:'✏️',label:'Compra editada'},
   eliminarCompra:{ico:'🗑️',label:'Compra eliminada'},
+  editarCompraGrupo:{ico:'✏️',label:'Compra editada'},
+  eliminarCompraGrupo:{ico:'🗑️',label:'Compra eliminada'},
+  fusionarContactos:{ico:'🔗',label:'Cuentas fusionadas'},
+  activarUsuario:{ico:'👥',label:'Usuario habilitado/deshabilitado'},
   registrarPagoCliente:{ico:'💰',label:'Cobro a cliente'},
   editarPagoCliente:{ico:'✏️',label:'Cobro editado'},
   eliminarPagoCliente:{ico:'🗑️',label:'Cobro eliminado'},
@@ -29,7 +33,6 @@ const HIST_META={
   editarDevolucion:{ico:'✏️',label:'Devolución editada'},
   eliminarDevolucion:{ico:'🗑️',label:'Devolución eliminada'},
   resolverDevolucion:{ico:'✅',label:'Devolución resuelta'},
-  guardarOperadores:{ico:'👥',label:'Operadores'},
   ajustarStock:{ico:'📦',label:'Ajuste de stock'}
 };
 
@@ -83,7 +86,7 @@ async function cargarHistorial(periodo, btn){
     }
     const bq=document.getElementById('buscar-historial'); if(bq) bq.value='';
     _renderHistorialVista('');
-  }catch(e){ cont.innerHTML='<div class="vacio"><span class="ico">❌</span>'+e.message+'</div>'; }
+  }catch(e){ cont.innerHTML='<div class="vacio"><span class="ico">❌</span>'+esc(e.message)+'</div>'; }
 }
 
 function filtrarHistorial(q){ _renderHistorialVista(q); }
@@ -230,7 +233,7 @@ async function cargarStock(){
         </div>
       </div>`;
     }).join('');
-  }catch(e){ cont.innerHTML='<div class="vacio"><span class="ico">❌</span>'+e.message+'</div>'; }
+  }catch(e){ cont.innerHTML='<div class="vacio"><span class="ico">❌</span>'+esc(e.message)+'</div>'; }
 }
 
 function abrirAjusteStock(i){

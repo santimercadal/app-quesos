@@ -176,7 +176,7 @@ async function cargarReporte(){
     _cargarComparacion(desde, hasta, r, token);
   }catch(e){
     if(token !== _repToken) return;
-    cont.innerHTML = '<div class="vacio"><span class="ico">❌</span>' + e.message + '</div>';
+    cont.innerHTML = '<div class="vacio"><span class="ico">❌</span>' + esc(e.message) + '</div>';
   }
 }
 

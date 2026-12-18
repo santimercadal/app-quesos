@@ -4,7 +4,7 @@
 // cerrarModal() y abrirModal() viven en core.js (manejan el apilado).
 // Tocar el fondo cierra, pero pasando por cerrarModal para que devuelva el z-index.
 document.querySelectorAll('.modal-fondo').forEach(f=>{
-  f.addEventListener('click',e=>{ if(e.target===f) cerrarModal(f.id); });
+  f.addEventListener('click',e=>{ if(e.target===f && f.id!=='modal-login') cerrarModal(f.id); });
 });
 
 // ==========================================
@@ -28,7 +28,7 @@ async function cargarProveedoresMgt(){
           <button class="btn btn-s btn-sm" onclick="abrirModalProveedor(proveedoresCache[${i}])">Editar</button>
         </div>
       </div>`).join('');
-  }catch(e){cont.innerHTML='<div class="vacio"><span class="ico">❌</span>'+e.message+'</div>';}
+  }catch(e){cont.innerHTML='<div class="vacio"><span class="ico">❌</span>'+esc(e.message)+'</div>';}
 }
 
 function abrirModalProveedor(p){
@@ -139,7 +139,7 @@ async function guardarDevolucion(){
       if(tipo !== _devTipoOriginal && !confirm('Estás cambiando el tipo de devolución.\n\nEso mueve el monto de la cuenta del ' + (_devTipoOriginal==='proveedor'?'proveedor':'cliente') + ' a la del ' + (tipo==='proveedor'?'proveedor':'cliente') + '.\n\n¿Seguro?')) return;
       await apiPost('editarDevolucion', { id:editId, tipo, contraparte, referencia_id: referencia, producto, cantidad, monto, motivo, resolucion, fecha });
     } else {
-      await apiPost('registrarDevolucion', { tipo, contraparte, referencia_id: referencia, producto, cantidad, monto, motivo, resolucion, fecha, operador: operadorActual });
+      await apiPost('registrarDevolucion', { tipo, contraparte, referencia_id: referencia, producto, cantidad, monto, motivo, resolucion, fecha });
     }
     cerrarModal('modal-devolucion');
     ocultarToast();
@@ -170,7 +170,7 @@ async function cargarDevoluciones(filtro){
     const r = await apiGet('getDevoluciones', { desde:'2000-01-01', hasta:'2099-12-31' });
     _todasDevoluciones = r.devoluciones || [];
     filtrarDevoluciones(filtro);
-  } catch(e){ lista.innerHTML='<div class="vacio"><span class="ico">❌</span>'+e.message+'</div>'; }
+  } catch(e){ lista.innerHTML='<div class="vacio"><span class="ico">❌</span>'+esc(e.message)+'</div>'; }
 }
 
 function filtrarDevoluciones(filtro){

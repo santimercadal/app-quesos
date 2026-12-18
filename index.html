@@ -2,6 +2,8 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8"/>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://yhqwauhketdyelusqkpi.supabase.co wss://yhqwauhketdyelusqkpi.supabase.co; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"/>
+  <meta name="referrer" content="no-referrer"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
   <!-- Color de la barra de estado del celular. Arranca en el crema del header;
        aplicarColorBarra() en js/core.js lo cambia al prender el modo noche. -->
@@ -66,13 +68,13 @@
     
     <div class="sidebar-divider"></div>
     <div class="sidebar-title">Operador</div>
-    <button class="sidebar-operador" type="button" onclick="abrirSelectorOperador(false)">
+    <button class="sidebar-operador" type="button" onclick="abrirModalSesion()">
       <span class="op-icono"><svg class="ico-svg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
       <span class="op-info">
-        <span class="op-label">Usando app como</span>
+        <span class="op-label">Sesión de</span>
         <span class="op-nombre" id="chip-operador-side">—</span>
       </span>
-      <span class="op-cambiar">Cambiar</span>
+      <span class="op-cambiar">Sesión</span>
     </button>
   </div>
 </div>
@@ -631,22 +633,39 @@
 
 <!-- LEDGER PROVEEDOR -->
 
-<!-- SELECTOR OPERADOR -->
-<div class="modal-fondo" id="modal-operador">
+<!-- SESIÓN (usuario logueado) -->
+<div class="modal-fondo" id="modal-sesion">
   <div class="modal">
-    <div class="modal-titulo" id="op-titulo">¿Quién va a usar la app?</div>
-    <div id="op-lista" style="display:flex;flex-direction:column;gap:10px;margin-bottom:16px"></div>
-    <div id="op-gestion">
-      <div class="sep"></div>
-      <div style="font-size:12px;font-weight:700;color:var(--gris);text-transform:uppercase;letter-spacing:.5px;margin:12px 0 8px">Administrar operadores</div>
-      <div class="fila" style="gap:8px">
-        <input type="text" id="op-nuevo" placeholder="Nombre del operador" style="flex:1;padding:12px"/>
-        <button class="btn btn-p btn-sm" onclick="agregarOperador()">Agregar</button>
-      </div>
+    <div class="modal-titulo">Tu sesión</div>
+    <div class="campo"><label>Usuario</label><div id="ses-nombre" style="font-size:18px;font-weight:700;color:var(--titulo)">—</div></div>
+    <div class="campo"><label>Rol</label><div id="ses-rol" style="font-size:16px;color:var(--texto)">—</div></div>
+    <div id="ses-usuarios" style="display:none;margin-bottom:14px">
+      <div class="campo" style="margin-bottom:6px"><label>Usuarios</label></div>
+      <div id="ses-usuarios-lista"></div>
+      <div style="font-size:13px;color:var(--texto);opacity:.75;margin-top:8px">Para crear un usuario nuevo, usá el panel de Supabase (ver ADMINISTRAR_USUARIOS.md).</div>
     </div>
-    <button class="btn btn-s" id="btn-cerrar-op" onclick="cerrarModal('modal-operador')" style="margin-top:12px">Cancelar</button>
+    <div class="acciones">
+      <button class="btn btn-s" onclick="cerrarModal('modal-sesion')">Cerrar</button>
+      <button class="btn btn-p" onclick="cerrarSesion()">Cerrar sesión</button>
+    </div>
   </div>
 </div>
+
+<!-- LOGIN (bloqueante: no se cierra tocando el fondo) -->
+<div class="modal-fondo" id="modal-login">
+  <div class="modal">
+    <div class="modal-titulo">Entrar a Quesos Los Weys</div>
+    <form onsubmit="hacerLogin(); return false;" autocomplete="on">
+      <div class="campo"><label for="login-usuario">Usuario</label><input type="text" id="login-usuario" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Usuario"/></div>
+      <div class="campo"><label for="login-clave">Contraseña</label><input type="password" id="login-clave" name="password" autocomplete="current-password" placeholder="Contraseña"/></div>
+      <div id="login-error" role="alert" style="display:none;color:var(--rojo);background:var(--rojo-s);border-radius:12px;padding:10px 12px;font-size:14px;font-weight:600;margin-bottom:14px"></div>
+      <div class="acciones">
+        <button type="submit" class="btn btn-p" id="btn-login">Entrar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 
 <!-- AJUSTE DE STOCK -->
 <div class="modal-fondo" id="modal-ajuste-stock">
@@ -792,7 +811,6 @@
 </div>
 
 <div id="toast"></div>
-
 <!-- Aviso de version nueva: lo dispara el service worker cuando encuentra
      archivos distintos en el servidor. Actualizar es decision de ellos. -->
 <div id="barra-update">
@@ -802,6 +820,7 @@
 </div>
 
 <!-- ====== JAVASCRIPT ====== -->
+<script src="js/vendor/supabase.js"></script>
 <script src="js/core.js"></script>
 <script src="js/ventas.js"></script>
 <script src="js/compras.js"></script>
