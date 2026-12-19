@@ -7,7 +7,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
   <!-- Color de la barra de estado del celular. Arranca en el crema del header;
        aplicarColorBarra() en js/core.js lo cambia al prender el modo noche. -->
-  <meta name="theme-color" content="#fdfaf3"/>
+  <meta name="theme-color" content="#fbf7ee"/>
   <meta name="mobile-web-app-capable" content="yes"/>
   <meta name="apple-mobile-web-app-capable" content="yes"/>
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
@@ -19,6 +19,9 @@
   <link rel="stylesheet" href="style.css"/>
 </head>
 <body>
+<!-- Modo oscuro antes de pintar nada: si esperaba a init.js, la app se veía
+     clara un instante al abrirse (un destello blanco en los bordes). -->
+<script>try{if(localStorage.getItem('quesos-dark')==='1'){document.body.classList.add('dark');document.querySelector('meta[name="theme-color"]').setAttribute('content','#101a24')}}catch(e){}</script>
 
 <div class="header" id="header">
   <button class="btn-hamburguesa" onclick="toggleSidebar()" title="Menú">

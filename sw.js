@@ -1,7 +1,7 @@
 // Service Worker — App Quesos
 // Permite instalar la app en el celular y que funcione offline.
 
-const CACHE = 'quesos-v33';
+const CACHE = 'quesos-v34';
 const ARCHIVOS = ['./', './index.html', './style.css', './iso.png', './js/vendor/supabase.js', './js/core.js', './js/ventas.js', './js/compras.js', './js/deudas.js', './js/catalogo.js', './js/reportes.js', './js/gestion.js', './js/extras.js', './js/tickets.js', './js/autocompletar.js', './js/uso.js', './js/init.js', './manifest.json', './logo-192.png', './logo-512.png'];
 
 // Archivos de texto: son los únicos que comparamos para detectar una versión

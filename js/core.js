@@ -633,8 +633,8 @@ async function cargarReporteDatos(desde, hasta){
 // <meta name="theme-color">. Estaba fija en #16324a — un azul de la paleta
 // original, de antes del tema crema — así que no acompañaba ni al modo claro ni
 // al oscuro. Ahora sigue al header: crema de día, pizarra de noche.
-const BARRA_CLARO = '#fdfaf3';
-const BARRA_OSCURO = '#16222e';
+const BARRA_CLARO = '#fbf7ee';   // = fondo del header (rediseño)
+const BARRA_OSCURO = '#101a24';  // = header en modo oscuro
 
 function aplicarColorBarra(){
   const dark = document.body.classList.contains('dark');
