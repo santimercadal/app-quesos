@@ -35,7 +35,7 @@
 <div class="sidebar-backdrop" id="sidebar-backdrop" onclick="toggleSidebar()"></div>
 <div class="sidebar" id="sidebar">
   <div class="sidebar-header">
-    <div class="marca-header"><img src="iso.png" alt="" style="width:38px;height:38px"><div><div style="font-size:17px;font-weight:800;color:var(--titulo);line-height:1.1">Quesos</div><div style="font-size:12px;font-weight:700;color:var(--ambar);letter-spacing:1.2px">LOS WEYS</div></div></div>
+    <div class="marca-header"><img src="iso.png" alt="" style="width:38px;height:38px"><div><div class="sidebar-marca-t">Quesos</div><div class="sidebar-marca-s">LOS WEYS</div></div></div>
     <button class="btn-cerrar-sidebar" onclick="toggleSidebar()">✕</button>
   </div>
   <div class="sidebar-content">
@@ -69,7 +69,7 @@
     <div class="sidebar-divider"></div>
     <div class="sidebar-title">Operador</div>
     <button class="sidebar-operador" type="button" onclick="abrirModalSesion()">
-      <span class="op-icono"><svg class="ico-svg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
+      <span class="op-icono" id="op-icono-side"><svg class="ico-svg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
       <span class="op-info">
         <span class="op-label">Sesión de</span>
         <span class="op-nombre" id="chip-operador-side">—</span>
@@ -241,7 +241,7 @@
 <!-- DEUDAS UNIFICADAS (clientes + proveedores) -->
 <div class="pantalla" id="pantalla-deudas">
   <!-- Tabs -->
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px">
+  <div class="seg" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px">
     <button id="tab-clientes" class="btn btn-p" onclick="cambiarTabDeuda('clientes')"><svg class="ico-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg> Te deben</button>
     <button id="tab-proveedores" class="btn btn-s" onclick="cambiarTabDeuda('proveedores')"><svg class="ico-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="16 12 12 8 8 12"/><line x1="12" y1="16" x2="12" y2="8"/></svg> Les debés</button>
   </div>
@@ -256,7 +256,7 @@
     <button class="btn btn-p btn-sm" onclick="abrirModalDevolucion()">+ Nueva</button>
   </div>
   <!-- Filtro por tipo -->
-  <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:14px">
+  <div class="seg" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:14px">
     <button id="fdev-todos" class="btn btn-p" onclick="filtrarDevoluciones('todos')">Todas</button>
     <button id="fdev-proveedor" class="btn btn-s" onclick="filtrarDevoluciones('proveedor')">Proveedores</button>
     <button id="fdev-cliente" class="btn btn-s" onclick="filtrarDevoluciones('cliente')">Clientes</button>
@@ -329,7 +329,7 @@
 <div class="pantalla" id="pantalla-historial">
   <div class="titulo-sec">Historial de movimientos</div>
   <!-- Tipo de vista: actividad (auditoría) / ventas / compras -->
-  <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:10px">
+  <div class="seg" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:10px">
     <button id="hv-actividad" class="btn btn-p btn-sm" onclick="cambiarVistaHistorial('actividad')"><svg class="ico-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg> Actividad</button>
     <button id="hv-ventas" class="btn btn-s btn-sm" onclick="cambiarVistaHistorial('ventas')"><svg class="ico-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg> Ventas</button>
     <button id="hv-compras" class="btn btn-s btn-sm" onclick="cambiarVistaHistorial('compras')"><svg class="ico-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg> Compras</button>
@@ -634,12 +634,20 @@
 <!-- LEDGER PROVEEDOR -->
 
 <!-- SESIÓN (usuario logueado) -->
-<div class="modal-fondo" id="modal-sesion">
+<div class="modal-fondo" id="modal-sesion" data-cerrar-fuera>
   <div class="modal">
     <div class="modal-titulo">Tu sesión</div>
-    <div class="campo"><label>Usuario</label><div id="ses-nombre" style="font-size:18px;font-weight:700;color:var(--titulo)">—</div></div>
-    <div class="campo"><label>Rol</label><div id="ses-rol" style="font-size:16px;color:var(--texto)">—</div></div>
+    <div class="ses-cabecera">
+      <span class="ses-avatar" id="ses-avatar"></span>
+      <div class="ses-datos"><div id="ses-nombre" class="ses-nombre">—</div><div id="ses-rol" class="ses-rol">—</div></div>
+    </div>
+    <div class="campo">
+      <label>Tu emoji</label>
+      <div id="ses-emojis" class="emojis-grilla" role="group" aria-label="Elegí tu emoji"></div>
+      <div class="hint gris">Se ve en el menú y al lado de tu nombre en las ventas. Tocalo de nuevo para sacarlo.</div>
+    </div>
     <div id="ses-usuarios" style="display:none;margin-bottom:14px">
+      <div class="sep"></div>
       <div class="campo" style="margin-bottom:6px"><label>Usuarios</label></div>
       <div id="ses-usuarios-lista"></div>
       <div style="font-size:13px;color:var(--texto);opacity:.75;margin-top:8px">Para crear un usuario nuevo, usá el panel de Supabase (ver ADMINISTRAR_USUARIOS.md).</div>
@@ -653,8 +661,10 @@
 
 <!-- LOGIN (bloqueante: no se cierra tocando el fondo) -->
 <div class="modal-fondo" id="modal-login">
-  <div class="modal">
+  <div class="modal modal-login">
+    <img src="iso.png" alt="" class="login-logo">
     <div class="modal-titulo">Entrar a Quesos Los Weys</div>
+    <div class="login-sub">Usá tu usuario y contraseña de la app</div>
     <form onsubmit="hacerLogin(); return false;" autocomplete="on">
       <div class="campo"><label for="login-usuario">Usuario</label><input type="text" id="login-usuario" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Usuario"/></div>
       <div class="campo"><label for="login-clave">Contraseña</label><input type="password" id="login-clave" name="password" autocomplete="current-password" placeholder="Contraseña"/></div>
@@ -830,6 +840,8 @@
 <script src="js/gestion.js"></script>
 <script src="js/extras.js"></script>
 <script src="js/tickets.js"></script>
+<script src="js/autocompletar.js"></script>
+<script src="js/uso.js"></script>
 <script src="js/init.js"></script>
 </body>
 </html>

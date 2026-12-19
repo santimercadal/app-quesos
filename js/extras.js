@@ -130,7 +130,7 @@ function renderHistVentas(pedidos){
         <div class="item-head">
           <div class="item-info" style="flex:1">
             <div class="item-nombre">${esc(p.cliente||'(sin nombre)')} <span class="badge ${badge}">${esc(p.forma_pago||'')}</span></div>
-            <div class="item-det" style="font-size:12px;color:var(--gris)">${fmtFecha(p.fecha)} · 👤 ${esc(p.operador||'—')}</div>
+            <div class="item-det" style="font-size:12px;color:var(--gris)">${fmtFecha(p.fecha)} · ${iconoOperador(p.operador,12)} ${esc(p.operador||'—')}</div>
             ${itemsHtml}
             ${deuda>0?`<div class="item-det" style="font-size:12px"><span style="color:var(--rojo)">Deuda al emitir: ${$$(deuda)}</span> · <span onclick="abrirCuentaContacto(_histVR[${idx}].cliente)" style="color:var(--azul-c);text-decoration:underline;cursor:pointer">Ver cuenta actual</span></div>`:'<div class="item-det" style="color:var(--verde-c);font-size:12px">✅ Pagado</div>'}
             <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">
@@ -194,7 +194,7 @@ function renderHistorial(movs){
         <div style="flex:1;min-width:0">
           <div class="item-nombre">${esc(meta.label)}</div>
           <div class="item-det">${esc(m.detalle||'')}</div>
-          <div class="item-det" style="font-size:11px;color:var(--gris)">👤 ${esc(m.operador||'—')} · ${fch}${hora?' '+hora:''}</div>
+          <div class="item-det" style="font-size:11px;color:var(--gris)">${iconoOperador(m.operador,12)} ${esc(m.operador||'—')} · ${fch}${hora?' '+hora:''}</div>
         </div>
       </div>
     </div>`;

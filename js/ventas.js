@@ -51,7 +51,7 @@ function _pintarInicio(d, rc){
               <div class="item-nombre">${esc(p.cliente||'(sin nombre)')}</div>
               <div style="margin:3px 0"><span class="badge ${badge}">${esc(p.forma_pago)}</span> <span class="item-det">${esc(p.descripcion||'')}</span></div>
               ${deudaOriginal>0?`<div class="item-det" style="color:var(--rojo);font-size:12px">Pendiente: ${$$(deudaOriginal)}</div>`:`<div class="item-det" style="color:var(--verde-c);font-size:12px">Pagado</div>`}
-              <div class="item-det" style="font-size:12px;color:var(--gris);display:flex;align-items:center;gap:4px">${svgIcon('user',13)} ${esc(p.operador||'—')}</div>
+              <div class="item-det" style="font-size:12px;color:var(--gris);display:flex;align-items:center;gap:4px">${iconoOperador(p.operador,13)} ${esc(p.operador||'—')}</div>
             </div>
             <div class="venta-right">
               <div class="item-val">${$$(p.total)}</div>
@@ -195,31 +195,29 @@ function renderCarrito(){
     const unidLabel=item.unidad==='unidad'?'Cantidad (unid)':'Peso (kg)';
     return `
     <div class="carrito-item">
-      <div style="display:flex;align-items:flex-start;gap:8px">
-        <div style="flex:1">
-          <div class="campo" style="margin-bottom:8px">
-            <label>Producto</label>
-            <select onchange="alElegirProdCarrito(${i},this)">
-              <option value="">Elegí un producto</option>
-              ${productos.map(p=>`<option value="${esc(p.nombre)}" data-precio="${esc(p.precio)}" data-unidad="${esc(p.unidad)}" ${item.producto===p.nombre?'selected':''}>${esc(p.nombre)}</option>`).join('')}
-            </select>
-          </div>
-          <div class="fila" style="gap:8px">
-            <div class="campo" style="margin-bottom:0">
-              <label>${unidLabel}</label>
-              <input type="number" id="kg-${i}" value="${item.kg}" placeholder="0" min="0" step="0.01"
-                oninput="alCambiarKgCarrito(${i},this.value)" style="font-size:18px;font-weight:600"/>
-            </div>
-            <div class="campo" style="margin-bottom:0">
-              <label>Monto a cobrar ($)</label>
-              <input type="number" id="monto-${i}" value="${item.monto}" placeholder="0" min="0" step="1"
-                oninput="alCambiarMontoVenta(${i},this.value)" style="font-size:18px;font-weight:600"/>
-            </div>
-          </div>
-          <div class="hint" id="hint-${i}">${_hintVenta(item)}</div>
-        </div>
-        <button onclick="quitarDelCarrito(${i})" aria-label="Quitar producto" style="background:none;border:none;cursor:pointer;color:var(--gris);padding:6px 0 0;line-height:1">${svgIcon('trash',18)}</button>
+      <div class="carrito-head">
+        <label for="vprod-${i}">Producto</label>
+        <button class="btn-quitar" onclick="quitarDelCarrito(${i})" aria-label="Quitar producto">${svgIcon('trash',18)}</button>
       </div>
+      <div class="campo" style="margin-bottom:10px">
+        <select id="vprod-${i}" onchange="alElegirProdCarrito(${i},this)">
+          <option value="">Elegí un producto</option>
+          ${productos.map(p=>`<option value="${esc(p.nombre)}" data-precio="${esc(p.precio)}" data-unidad="${esc(p.unidad)}" ${item.producto===p.nombre?'selected':''}>${esc(p.nombre)}</option>`).join('')}
+        </select>
+      </div>
+      <div class="fila" style="gap:10px">
+        <div class="campo" style="margin-bottom:0">
+          <label for="kg-${i}">${unidLabel}</label>
+          <input type="number" id="kg-${i}" value="${item.kg}" placeholder="0" min="0" step="0.01"
+            oninput="alCambiarKgCarrito(${i},this.value)" style="font-size:18px;font-weight:600"/>
+        </div>
+        <div class="campo" style="margin-bottom:0">
+          <label for="monto-${i}">Monto a cobrar ($)</label>
+          <input type="number" id="monto-${i}" value="${item.monto}" placeholder="0" min="0" step="1"
+            oninput="alCambiarMontoVenta(${i},this.value)" style="font-size:18px;font-weight:600"/>
+        </div>
+      </div>
+      <div class="hint" id="hint-${i}">${_hintVenta(item)}</div>
     </div>`;
   }).join('');
   actualizarTotalCarrito();

@@ -27,6 +27,7 @@ PWA para el celular: ventas, compras, stock, deudas con clientes y proveedores, 
 - `supabase/migrations/`: migraciones SQL numeradas.
 - `supabase/migrar_desde_planilla.py`: carga la planilla exportada en Supabase. No contiene datos.
 - [ADMINISTRAR_USUARIOS.md](ADMINISTRAR_USUARIOS.md) · [CAMBIO_DEFINITIVO.md](CAMBIO_DEFINITIVO.md): guías para el dueño.
+- [USO_DE_LA_APP.md](USO_DE_LA_APP.md): qué pantallas y botones se usan más (registro en `app.uso`, sin datos de clientes).
 - Históricos: `paso2_apps_script.md` (backend viejo), `paso1_diseño_hojas.md`, `paso4_github_pages.md`, `tema.css` (ya incluido en `style.css`).
 
 ## Desarrollo

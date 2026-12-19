@@ -85,11 +85,14 @@ function renderCompraItems(){
   const el=document.getElementById('compra-items'); if(!el) return;
   el.innerHTML=compraCarrito.map((item,i)=>`
     <div class="carrito-item">
-      <div style="display:flex;align-items:flex-start;gap:8px">
-        <div style="flex:1">
-          <div class="campo" style="margin-bottom:8px">
-            <label>Producto / Insumo</label>
-            <input type="text" list="lista-productos-compra" value="${esc(item.producto)}" placeholder="Ej: Mozzarella, leche cruda..." autocomplete="off" oninput="alCambiarProdCompra(${i},this.value)"/>
+      <div class="carrito-head">
+        <label for="cprod-${i}">Producto / Insumo</label>
+        <button class="btn-quitar" onclick="quitarItemCompra(${i})" aria-label="Quitar producto">${svgIcon('trash',18)}</button>
+      </div>
+      <div>
+        <div>
+          <div class="campo" style="margin-bottom:10px">
+            <input type="text" id="cprod-${i}" list="lista-productos-compra" value="${esc(item.producto)}" placeholder="Ej: Mozzarella, leche cruda..." autocomplete="off" oninput="alCambiarProdCompra(${i},this.value)"/>
           </div>
           <div class="fila" style="gap:8px">
             <div class="campo" style="margin-bottom:0">
@@ -103,7 +106,6 @@ function renderCompraItems(){
           </div>
           <div class="hint gris" id="chint-${i}">${_hintCompra(i)}</div>
         </div>
-        <button onclick="quitarItemCompra(${i})" style="background:none;border:none;font-size:24px;cursor:pointer;color:var(--rojo);padding:24px 0 0;line-height:1">×</button>
       </div>
     </div>`).join('');
   actualizarTotalCompra();

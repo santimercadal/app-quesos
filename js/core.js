@@ -90,13 +90,108 @@ let _miEmail = '';   // email de la sesión (para no dejar que un admin se desac
 let _saliendo = false;   // true mientras se cierra sesión a propósito
 let _modoSinSesion = false;   // arrancó con sesión guardada pero sin poder renovarla (sin señal)
 
+// ---------- EMOJI DE CADA OPERADOR ----------
+// Cada uno elige el suyo en "Tu sesión"; se guarda en Supabase (migración 16)
+// y se ve en el menú y al lado del nombre en ventas e historial. La lista es
+// la misma que acepta el servidor (app.emojis_permitidos): si se cambia una,
+// hay que cambiar la otra.
+const EMOJIS_OPERADOR = ['🧀','🐄','🐐','🐑','🥛','🍕','🥖','🍷','🍇','🍯','🥐','😎','🤠','🤓','🦊','🐻',
+  '🐼','🦁','🐯','🐸','🐶','🐱','🐧','🦉','⭐','🔥','⚽','🎸','🚀','🌵','🍀','👑'];
+let emojiActual = '';
+let _emojisOp = {};   // { "Nombre": "emoji" }
+
+// Ícono de un operador para meter en un listado: su emoji o el muñequito.
+// Lleva data-op para poder repintarlo cuando llegan los emojis del servidor.
+function iconoOperador(nombre, tam) {
+  const e = _emojisOp[nombre || ''];
+  return '<span class="op-ico" data-op="' + esc(nombre || '') + '" data-tam="' + (tam || 13) + '">' +
+    (e ? '<span class="op-emoji">' + esc(e) + '</span>' : svgIcon('user', tam || 13)) + '</span>';
+}
+
+function pintarEmojisOperador() {
+  document.querySelectorAll('.op-ico[data-op]').forEach(el => {
+    const e = _emojisOp[el.dataset.op];
+    const tam = Number(el.dataset.tam) || 13;
+    el.innerHTML = e ? '<span class="op-emoji">' + esc(e) + '</span>' : svgIcon('user', tam);
+  });
+  const av = document.getElementById('ses-avatar');
+  if (av) {
+    if (emojiActual) { av.textContent = emojiActual; av.classList.add('con-emoji'); }
+    else { av.innerHTML = svgIcon('user', 26); av.classList.remove('con-emoji'); }
+  }
+  const ico = document.getElementById('op-icono-side');
+  if (ico) {
+    if (emojiActual) { ico.textContent = emojiActual; ico.classList.add('con-emoji'); }
+    else { ico.innerHTML = svgIcon('user', 20); ico.classList.remove('con-emoji'); }
+  }
+  document.querySelectorAll('#ses-emojis .emoji-op').forEach(b => {
+    const on = b.dataset.e === emojiActual;
+    b.classList.toggle('activo', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
+
+// Trae los emojis de todos. Si el servidor todavía no tiene la migración 16,
+// no pasa nada: queda el muñequito.
+async function cargarEmojisOperador() {
+  const guardados = cacheLocal('getEmojis');
+  if (guardados) { _emojisOp = guardados; pintarEmojisOperador(); }
+  try {
+    const res = await apiGet('getEmojis', {});
+    if (res && typeof res === 'object' && !Array.isArray(res)) {
+      _emojisOp = res;
+      _sembrar('getEmojis', {}, res);
+      pintarEmojisOperador();
+    }
+  } catch (e) { /* sin migración o sin señal: se queda como está */ }
+}
+
+async function elegirEmojiOperador(e) {
+  const nuevo = (e === emojiActual) ? '' : e;   // tocar el elegido lo saca
+  const antes = emojiActual;
+  emojiActual = nuevo;
+  if (nuevo) _emojisOp[operadorActual] = nuevo; else delete _emojisOp[operadorActual];
+  pintarEmojisOperador();
+  try {
+    await apiPost('guardarEmoji', { emoji: nuevo });
+    _sembrar('getEmojis', {}, _emojisOp);
+    const ses = cacheLocal('getSesion');
+    if (ses) _sembrar('getSesion', {}, Object.assign({}, ses, { emoji: nuevo }));
+    toast(nuevo ? 'Emoji guardado' : 'Emoji sacado');
+  } catch (err) {
+    emojiActual = antes;
+    if (antes) _emojisOp[operadorActual] = antes; else delete _emojisOp[operadorActual];
+    pintarEmojisOperador();
+    toast(/no reconocida/i.test(err.message || '') ? 'Falta activar los emojis en Supabase' : 'No se pudo guardar el emoji', 'error');
+  }
+}
+
+function _armarGrillaEmojis() {
+  const caja = document.getElementById('ses-emojis');
+  if (!caja || caja.childElementCount) return;
+  EMOJIS_OPERADOR.forEach(e => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'emoji-op';
+    b.dataset.e = e;
+    b.dataset.uso = 'elegirEmojiOperador';
+    b.textContent = e;
+    b.setAttribute('aria-label', 'Usar ' + e);
+    b.onclick = () => elegirEmojiOperador(e);
+    caja.appendChild(b);
+  });
+}
+
 function actualizarChipOperador() {
   const val = operadorActual || '—';
   const chipSide = document.getElementById('chip-operador-side');
   if (chipSide) chipSide.textContent = val;
+  pintarEmojisOperador();
 }
 
 function abrirModalSesion() {
+  _armarGrillaEmojis();
+  pintarEmojisOperador();
   document.getElementById('ses-nombre').textContent = operadorActual || '—';
   document.getElementById('ses-rol').textContent = rolActual === 'admin' ? 'Administrador' : (rolActual ? 'Operador' : '—');
   const caja = document.getElementById('ses-usuarios');
@@ -120,21 +215,23 @@ async function cargarUsuariosAdmin() {
   (lista || []).forEach(u => {
     const propio = String(u.email || '').toLowerCase() === miEmail || (!miEmail && u.nombre === operadorActual);
     const fila = document.createElement('div');
-    fila.style.cssText = 'display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--borde)';
+    fila.className = 'fila-usuario';
     const info = document.createElement('div');
     info.style.cssText = 'flex:1;min-width:0';
     const n = document.createElement('div');
-    n.style.cssText = 'font-weight:700;color:var(--titulo)';
+    n.style.cssText = 'font-weight:600;color:var(--titulo)';
     n.textContent = u.nombre || '—';
     const d = document.createElement('div');
-    d.style.cssText = 'font-size:13px;color:var(--texto);opacity:.75;overflow:hidden;text-overflow:ellipsis';
+    d.style.cssText = 'font-size:13px;color:var(--gris);overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
     d.textContent = (u.email || '') + ' · ' + (u.rol === 'admin' ? 'Administrador' : 'Operador');
     info.appendChild(n); info.appendChild(d);
     const b = document.createElement('button');
-    b.className = 'btn ' + (u.activo ? 'btn-p' : 'btn-s');
-    b.style.cssText = 'width:auto;padding:8px 14px;font-size:14px';
+    b.type = 'button';
+    b.className = 'estado-usuario ' + (u.activo ? 'on' : 'off');
     b.textContent = u.activo ? 'Activo' : 'Inactivo';
-    if (propio) { b.disabled = true; b.title = 'No podés desactivarte a vos mismo'; b.style.opacity = '.6'; }
+    b.setAttribute('aria-pressed', u.activo ? 'true' : 'false');
+    b.title = u.activo ? 'Tocá para desactivarlo' : 'Tocá para activarlo';
+    if (propio) { b.disabled = true; b.textContent = 'Vos'; b.title = 'No podés desactivarte a vos mismo'; }
     b.onclick = async () => {
       b.disabled = true;
       try { await apiPost('activarUsuario', { email: u.email, activo: !u.activo }); }
@@ -560,10 +657,33 @@ const _Z_TOPE = 460;   // por debajo del toast (500), que tiene que verse igual
 function abrirModal(id){
   const m = document.getElementById(id);
   if(!m) return;
+  // Si el menú lateral está abierto, se cierra: si no, la ventana quedaba
+  // DETRÁS del menú y los toques caían en el fondo oscuro del menú.
+  const side = document.getElementById('sidebar');
+  if(side && side.classList.contains('activa')) toggleSidebar();
   if(_zModal < _Z_TOPE) _zModal++;
   m.style.zIndex = _zModal;
   m.classList.add('visible');
 }
+
+// Cerrar la ventana de arriba con Escape (PC) o tocando afuera. Tocar afuera
+// solo cierra las ventanas marcadas con data-cerrar-fuera: en un formulario
+// a medio llenar un toque de más haría perder lo cargado.
+function _modalDeArriba(){
+  const abiertos = Array.from(document.querySelectorAll('.modal-fondo.visible'));
+  abiertos.sort((a, b) => (Number(b.style.zIndex) || 0) - (Number(a.style.zIndex) || 0));
+  return abiertos[0] || null;
+}
+document.addEventListener('keydown', e => {
+  if(e.key !== 'Escape') return;
+  if(document.querySelector('.ac-lista[style*="block"]')) return;   // primero cierra la lista de sugerencias
+  const m = _modalDeArriba();
+  if(m && m.id !== 'modal-login') cerrarModal(m.id);
+});
+document.addEventListener('click', e => {
+  const m = e.target;
+  if(m.classList && m.classList.contains('modal-fondo') && m.hasAttribute('data-cerrar-fuera')) cerrarModal(m.id);
+});
 
 function cerrarModal(id){
   const m = document.getElementById(id);
@@ -650,6 +770,8 @@ function irA(p, tab){
 // SIDEBAR
 // ==========================================
 function toggleSidebar() {
+  // En PC el menú queda fijo a la izquierda (style.css, min-width:1024px): no se abre ni se cierra.
+  if(window.matchMedia('(min-width:1024px)').matches) return;
   const sidebar = document.getElementById('sidebar');
   const backdrop = document.getElementById('sidebar-backdrop');
   if(sidebar.classList.contains('activa')) {

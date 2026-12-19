@@ -83,7 +83,10 @@ async function arrancar(){
 
   operadorActual = (perfil && perfil.nombre) || '';
   rolActual = (perfil && perfil.rol) || '';
+  emojiActual = (perfil && perfil.emoji) || '';
+  if (emojiActual && operadorActual) _emojisOp[operadorActual] = emojiActual;
   actualizarChipOperador();
+  cargarEmojisOperador();
 
   // 1) Lo que ya sabemos, al instante y sin red.
   _aplicarMaestros({
