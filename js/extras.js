@@ -270,6 +270,8 @@ async function guardarAjusteStock(){
 // ==========================================
 function toggleModo(){
   const dark=document.body.classList.toggle('dark');
+  // También en <html>: de ahí toma el color la barra de gestos de Android.
+  document.documentElement.classList.toggle('dark',dark);
   // El ícono sol/luna lo alterna el CSS según body.dark (ver .ico-sun/.ico-moon)
   localStorage.setItem('quesos-dark',dark?'1':'0');
   aplicarColorBarra();

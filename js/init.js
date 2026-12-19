@@ -26,6 +26,7 @@ function init(){
 
   if(localStorage.getItem('quesos-dark')==='1'){
     document.body.classList.add('dark');
+    document.documentElement.classList.add('dark');
   }
   aplicarColorBarra();
   registrarServiceWorker();
