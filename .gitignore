@@ -1,1 +1,3 @@
 .secretos/
+__pycache__/
+*.pyc
