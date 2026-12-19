@@ -220,6 +220,12 @@ function respuestaDesactivada_() {
 
 function doGet(e) { return respuestaDesactivada_(); }
 function doPost(e) { return respuestaDesactivada_(); }
+
+// Pide de una vez todos los permisos que usa el respaldo (ejecutarla a mano una sola vez).
+function autorizar() {
+  ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);
+  Logger.log('Permisos concedidos.');
+}
 ```
 
 ## Orden del día del cambio (importante: respetar el orden)
@@ -245,8 +251,20 @@ Con el web app ya republicado (la planilla ya no recibe escrituras), el técnico
 
 Esto va al final porque el respaldo **sobrescribe la planilla con lo que hay en Supabase**. Si se ejecutara antes de que la migración final esté cargada y verificada, la planilla quedaría con datos viejos o incompletos de Supabase y se perderían los datos reales que el técnico todavía tiene que migrar.
 
-7. **Probar el respaldo a mano.** En el selector elegí **respaldoNocturno** y tocá **Ejecutar**. La primera vez Google te va a pedir permisos: tocá **Revisar permisos**, elegí tu cuenta, y si aparece "Google no verificó esta aplicación" tocá **Configuración avanzada → Ir a Quesos (no seguro) → Permitir**. Es tu propio script, es normal. Después de autorizar, puede que tengas que tocar **Ejecutar** otra vez.
-8. **Instalar el respaldo diario.** Elegí **instalarRespaldoDiario** y tocá **Ejecutar** (una sola vez). Para comprobarlo, en el menú de la izquierda andá a **Activadores** (el relojito): tiene que aparecer uno de `respaldoNocturno`, basado en tiempo, todos los días.
+7. **Permisos.** El editor no siempre pide solo los permisos nuevos (sin ellos el respaldo falla con "No cuentas con el permiso para llamar a UrlFetchApp.fetch"). Por eso:
+   - En **Configuración del proyecto** tildá "Mostrar el archivo de manifiesto appsscript.json" y agregale a `appsscript.json` la lista de permisos:
+     ```json
+     "oauthScopes": [
+       "https://www.googleapis.com/auth/spreadsheets",
+       "https://www.googleapis.com/auth/script.external_request",
+       "https://www.googleapis.com/auth/script.send_mail",
+       "https://www.googleapis.com/auth/script.scriptapp",
+       "https://www.googleapis.com/auth/userinfo.email"
+     ],
+     ```
+   - En el selector elegí **autorizar** y tocá **Ejecutar**: Google pide todos los permisos de una vez.
+8. **Probar el respaldo a mano.** En el selector elegí **respaldoNocturno** y tocá **Ejecutar**. Si Google te pide permisos: tocá **Revisar permisos**, elegí tu cuenta, y si aparece "Google no verificó esta aplicación" tocá **Configuración avanzada → Ir a Quesos (no seguro) → Permitir**. Es tu propio script, es normal. Después de autorizar, puede que tengas que tocar **Ejecutar** otra vez.
+9. **Instalar el respaldo diario.** Elegí **instalarRespaldoDiario** y tocá **Ejecutar** (una sola vez). Para comprobarlo, en el menú de la izquierda andá a **Activadores** (el relojito): tiene que aparecer uno de `respaldoNocturno`, basado en tiempo, todos los días.
 
 ## Cómo verificar que anda
 
