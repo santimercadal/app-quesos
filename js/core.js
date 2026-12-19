@@ -95,7 +95,7 @@ let _modoSinSesion = false;   // arrancó con sesión guardada pero sin poder re
 // y se ve en el menú y al lado del nombre en ventas e historial. La lista es
 // la misma que acepta el servidor (app.emojis_permitidos): si se cambia una,
 // hay que cambiar la otra.
-const EMOJIS_OPERADOR = ['🧀','🐄','🐐','🐑','🥛','🍕','🥖','🍷','🍇','🍯','🥐','😎','🤠','🤓','🦊','🐻',
+const EMOJIS_OPERADOR = ['🧀','🐄','🐐','🐑','🐖','🐔','🥛','🍕','🥖','🍷','🍇','🍯','🥐','😎','🤠','🤓','🦊','🐻',
   '🐼','🦁','🐯','🐸','🐶','🐱','🐧','🦉','⭐','🔥','⚽','🎸','🚀','🌵','🍀','👑'];
 let emojiActual = '';
 let _emojisOp = {};   // { "Nombre": "emoji" }
@@ -162,7 +162,11 @@ async function elegirEmojiOperador(e) {
     emojiActual = antes;
     if (antes) _emojisOp[operadorActual] = antes; else delete _emojisOp[operadorActual];
     pintarEmojisOperador();
-    toast(/no reconocida/i.test(err.message || '') ? 'Falta activar los emojis en Supabase' : 'No se pudo guardar el emoji', 'error');
+    const msg = err.message || '';
+    // 'no está en la lista' = el servidor todavía no tiene la migración 17 (🐖 🐔)
+    toast(/no reconocida/i.test(msg) ? 'Falta activar los emojis en Supabase'
+      : /no est[aá] en la lista/i.test(msg) ? 'Ese emoji todavía no está habilitado en el servidor'
+      : 'No se pudo guardar el emoji', 'error');
   }
 }
 
@@ -364,7 +368,17 @@ function _lsBorrarTodo(){
 // directamente los datos. Con timeout: si la señal está mal, falla en 12 s
 // en vez de quedar colgado.
 let _suprimirLogin = false;   // init lo prende mientras consulta getSesion (él decide qué mostrar)
-function _errorApi(error, abortado){
+// Mensajes técnicos (Postgres, red, sesión) -> texto amable. Los mensajes de negocio
+// escritos por nuestro SQL ('Fecha inválida', 'No autorizado', ...) pasan tal cual.
+function mensajeAmigable(msg){
+  const m = String(msg == null ? '' : msg);
+  if(/Failed to fetch|NetworkError|Load failed|network/i.test(m)) return 'Sin conexión. Revisá la señal y probá de nuevo.';
+  if(/JWT|token is expired|refresh token/i.test(m)) return 'La sesión venció. Volvé a entrar.';
+  if(/duplicate key|violates|constraint|syntax error|column .* does not exist|relation .* does not exist|function .* does not exist|invalid input syntax|permission denied|null value in column|out of range|deadlock|canceling statement|statement timeout/i.test(m))
+    return 'Hubo un problema al guardar. Probá de nuevo; si sigue, avisale al encargado.';
+  return m;
+}
+function _errorApi(error, abortado, accion){
   if(abortado) return new Error('La conexión tardó demasiado');
   const m = String((error && error.message) || '');
   const e = new Error(m);
@@ -373,7 +387,12 @@ function _errorApi(error, abortado){
   if(_esErrorSesion(error)){ if(!_suprimirLogin) mostrarLogin('Tu sesión venció. Entrá de nuevo.'); e.sesion = true; e.message = m || 'No autorizado'; return e; }
   // Falla de red: supabase-js la devuelve como error sin código de Postgres.
   if(error && !error.code && /fetch|network|load failed|failed to|abort/i.test(m)) return new Error('Sin conexión');
-  return e.message ? e : new Error('Error del servidor');
+  if(!e.message) return new Error('Error del servidor');
+  // Se guarda el texto original (para _esDesconocida) y se loguea sin payload.
+  e.original = e.message;
+  e.message = mensajeAmigable(e.message);
+  if(e.message !== e.original) console.warn('[api]', accion || '', e.original);
+  return e;
 }
 
 async function apiGet(accion, params={}, ms=12000){
@@ -387,10 +406,10 @@ async function apiGet(accion, params={}, ms=12000){
     res = await q;
   }catch(e){
     if(reloj) clearTimeout(reloj);
-    throw _errorApi(e, vencio);
+    throw _errorApi(e, vencio, accion);
   }
   if(reloj) clearTimeout(reloj);
-  if(res.error) throw _errorApi(res.error, vencio);
+  if(res.error) throw _errorApi(res.error, vencio, accion);
   return res.data;
 }
 
@@ -430,8 +449,8 @@ function apiPost(accion, datos) {
     for (let intento = 0; ; intento++) {
       let err = null, res = null;
       try { res = await sb.rpc('api', {accion, p: enviado}); }
-      catch (e) { err = _errorApi(e, false); }
-      if (!err && res.error) err = _errorApi(res.error, false);
+      catch (e) { err = _errorApi(e, false, accion); }
+      if (!err && res.error) err = _errorApi(res.error, false, accion);
       if (!err) {
         delete _idemPendiente[clave];
         invalidarCache(accion);
@@ -540,7 +559,8 @@ function invalidarCache(accion){
 // script la app se pasa sola a la vía rápida sin que toques nada.
 const _noSoportado = {};
 const NOSOP_TTL = 86400000;
-function _esDesconocida(e){ return /no reconocida/i.test((e && e.message) || ''); }
+// El servidor real responde 'Acción no reconocida'; el cliente de prueba, 'Acción desconocida'.
+function _esDesconocida(e){ return /no reconocida|desconocida/i.test((e && (e.original || e.message)) || ''); }
 function _soporta(accion){
   if(_noSoportado[accion]) return false;
   try{
@@ -597,10 +617,22 @@ async function cargarInicioDatos(){
 
 // Lo último que sabemos del día, sin red. Sirve tanto si el servidor ya tiene
 // getInicio como si todavía responde con los dos endpoints separados.
+// El feed del día NO sirve si se guardó otro día: la clave ('getInicio|{}') no lleva
+// fecha, así que sin esto el celular pintaba las ventas de AYER hasta que llegaba la red.
+function _cacheDeHoy(accion, params){
+  const d = cacheLocal(accion, params);
+  if(!d) return null;
+  const k = _ck(accion, params);
+  const e = _cache[k], ls = _lsLeer(k);
+  const ts = (e && e.ts) || (ls && ls.ts) || 0;   // en memoria, ts 0 = vino del disco
+  if(!ts) return null;
+  const dia = new Intl.DateTimeFormat('en-CA',{timeZone:'America/Montevideo'}).format(new Date(ts));
+  return dia === hoy() ? d : null;
+}
 function cacheInicio(){
-  const r = cacheLocal('getInicio');
+  const r = _cacheDeHoy('getInicio');
   if(r && r.ventas) return {ventas:r.ventas, compras:r.compras||{compras:[]}};
-  const v = cacheLocal('getVentasHoy');
+  const v = _cacheDeHoy('getVentasHoy');
   if(!v) return null;
   const h = hoy();
   return {ventas:v, compras: cacheLocal('getCompras',{desde:h,hasta:h}) || {compras:[]}};
@@ -741,8 +773,8 @@ function _norm(s){return (s||'').toString().normalize('NFC').trim().toLowerCase(
 // ==========================================
 // NAVEGACIÓN
 // ==========================================
-const TITULOS={inicio:'Quesos Los Weys',venta:'Nueva Venta',compra:'Nueva Compra',deudas:'Deudas',productos:'Productos',clientes:'Clientes','proveedores-mgt':'Proveedores',reportes:'Reportes',devoluciones:'Devoluciones',historial:'Historial',stock:'Stock'};
-const NAV_MAP={inicio:'nav-inicio',venta:'nav-venta',compra:'nav-compra',deudas:'nav-deudas',productos:'nav-productos',clientes:'nav-clientes','proveedores-mgt':'nav-proveedores-mgt',reportes:'nav-reportes',devoluciones:'nav-devoluciones',historial:'nav-historial',stock:'nav-stock'};
+const TITULOS={inicio:'Quesos Los Weys',venta:'Nueva Venta',compra:'Nueva Compra',deudas:'Deudas',productos:'Productos',clientes:'Clientes','proveedores-mgt':'Proveedores',reportes:'Reportes',devoluciones:'Devoluciones',historial:'Historial',stock:'Stock',boletas:'Boletas'};
+const NAV_MAP={inicio:'nav-inicio',venta:'nav-venta',compra:'nav-compra',deudas:'nav-deudas',productos:'nav-productos',clientes:'nav-clientes','proveedores-mgt':'nav-proveedores-mgt',reportes:'nav-reportes',devoluciones:'nav-devoluciones',historial:'nav-historial',stock:'nav-stock',boletas:'nav-boletas'};
 
 function irA(p, tab){
   document.querySelectorAll('.pantalla').forEach(x=>x.classList.remove('activa'));
@@ -764,6 +796,7 @@ function irA(p, tab){
   if(p==='devoluciones') cargarDevoluciones('todos');
   if(p==='historial') cargarHistorial();
   if(p==='stock') cargarStock();
+  if(p==='boletas') cargarBoletas();
 }
 
 // ==========================================

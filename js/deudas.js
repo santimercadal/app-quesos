@@ -85,7 +85,7 @@ function renderLeDebes(lista){
 function setCuentaRango(r){
   _cuentaRango=r;
   document.querySelectorAll('#cuenta-rango button').forEach(b=>{
-    b.className='btn btn-sm '+(b.dataset.r===r?'btn-p':'btn-s');
+    b.className='btn btn-sm ec-chip '+(b.dataset.r===r?'btn-p':'btn-s');
   });
 }
 
@@ -95,7 +95,7 @@ function setCuentaRango(r){
 // un comprobante prolijo diciendo "✅ Al día" a alguien que te debía $10.000.
 let _cuentaListo = false;
 
-function _botonesCuenta(hayCompras){
+function _botonesCuenta(hayCompras, hayVentas){
   const set = (id, mostrar) => {
     const b = document.getElementById(id);
     if(!b) return;
@@ -105,6 +105,7 @@ function _botonesCuenta(hayCompras){
   };
   set('btn-ticket-cuenta', true);
   set('btn-registro-compras', !!hayCompras);
+  set('btn-ver-boletas', !!hayVentas && typeof abrirBoletasDe === 'function');
 }
 
 async function abrirCuentaContacto(nombre){
@@ -115,6 +116,10 @@ async function abrirCuentaContacto(nombre){
   setCuentaRango(_cuentaRango||'30d');
   _botonesCuenta(false);
   document.getElementById('cuenta-tabla').innerHTML=skeleton(2);
+  document.getElementById('cuenta-saldo').textContent='Cargando…';
+  document.getElementById('cuenta-saldo').className='ec-frase';
+  document.getElementById('cuenta-saldo-box').className='ec-resumen';
+  document.getElementById('cuenta-datos').innerHTML='';
   abrirModal('modal-contacto');
   try{
     const h=await apiGet('getHistorialContacto',{contacto:nombre});
@@ -125,47 +130,206 @@ async function abrirCuentaContacto(nombre){
   }catch(e){document.getElementById('cuenta-tabla').innerHTML='<div class="vacio">Error: '+esc(e.message)+'</div>';}
 }
 
+// ---------- Lógica pura del estado de cuenta (sin DOM, con tests) ----------
+// Los movimientos llegan del más viejo al más nuevo; `saldo` es el saldo corrido
+// DESPUÉS de ese movimiento (positivo: te debe; negativo: le debés).
+const CUENTA_MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+const CUENTA_DIAS = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+const CUENTA_MAX_INICIAL = 60;   // movimientos que se dibujan de entrada (celulares viejos)
+let _cuentaVerTodo = false;
+
+// "Lun 15/12" a partir de 'YYYY-MM-DD'
+function cuentaFechaCorta(f){
+  const p = String(f || '').slice(0, 10).split('-');
+  if(p.length !== 3) return '';
+  const d = new Date(+p[0], +p[1] - 1, +p[2]);
+  return (CUENTA_DIAS[d.getDay()] || '') + ' ' + p[2] + '/' + p[1];
+}
+
+// Del más nuevo al más viejo, guardando el índice original (los botones de
+// editar/borrar pago trabajan con _cuentaMovs[i]).
+function cuentaOrdenar(movs){
+  return (movs || []).map((m, i) => ({ m, i })).reverse();
+}
+
+// Agrupa (ya ordenado) bajo encabezados de mes: "Diciembre 2026".
+function cuentaAgrupar(items){
+  const grupos = [];
+  items.forEach(it => {
+    const f = String(it.m.fecha || '').slice(0, 7);
+    const mm = +f.slice(5, 7);
+    const titulo = (f.length === 7 && mm >= 1 && mm <= 12) ? CUENTA_MESES[mm - 1] + ' ' + f.slice(0, 4) : 'Sin fecha';
+    let g = grupos[grupos.length - 1];
+    if(!g || g.clave !== f){ g = { clave: f, titulo, filas: [] }; grupos.push(g); }
+    g.filas.push(it);
+  });
+  return grupos;
+}
+
+// Es "solo proveedor" si hay movimientos de compra/pago a proveedor y ninguno de cliente.
+function cuentaEsProv(movs){
+  const hayCli  = (movs || []).some(m => m.tipo === 'venta' || m.tipo === 'pago_cli' || m.tipo === 'dev_cli');
+  const hayProv = (movs || []).some(m => m.tipo === 'compra' || m.tipo === 'pago_prov' || m.tipo === 'dev_prov');
+  return hayProv && !hayCli;
+}
+
+// Contacto que solo es cliente (sin compras ni pagos a proveedor).
+function cuentaEsSoloCliente(movs){
+  const hayCli  = (movs || []).some(m => m.tipo === 'venta' || m.tipo === 'pago_cli' || m.tipo === 'dev_cli');
+  const hayProv = (movs || []).some(m => m.tipo === 'compra' || m.tipo === 'pago_prov' || m.tipo === 'dev_prov');
+  return hayCli && !hayProv;
+}
+
+// Frase grande de arriba. tono: deuda (rojo) | prov (azul) | ok (verde)
+function cuentaResumen(saldo, soloCliente){
+  const s = Number(saldo) || 0;
+  if(s > 0.01)  return { frase: 'Te debe ' + $$(s),     tono: 'deuda' };
+  if(s < -0.01) return { frase: soloCliente ? 'Tiene ' + $$(-s) + ' a favor' : 'Le debés ' + $$(-s), tono: 'prov' };
+  return { frase: '✓ Está al día', tono: 'ok' };
+}
+
+// Saldo que quedó después de cada movimiento, dicho con palabras.
+function cuentaSaldoTexto(saldo, esProv){
+  const s = Number(saldo) || 0;
+  if(s > 0.01)  return { txt: 'Quedó debiendo ' + $$(s), tono: 'deuda' };
+  if(s < -0.01) return { txt: (esProv ? 'Le quedaste debiendo ' : 'Quedó a favor ') + $$(-s), tono: 'prov' };
+  return { txt: 'Quedó al día', tono: 'ok' };
+}
+
+// Etiqueta, importe y aclaración de cada fila. tono: deuda | prov | pago | neutro
+function cuentaFila(m){
+  const d = Number(m.delta) || 0, a = Math.abs(d);
+  const total = Number(m.total) || 0, pagado = Number(m.pagado) || 0;
+  switch(m.tipo){
+    case 'venta':
+      if(d > 0.01) return { etiqueta: 'Compra', tono: 'deuda', monto: '+ ' + $$(d), caption: 'a cuenta',
+        extra: pagado > 0.01 ? 'Total ' + $$(total) + ' · pagó ' + $$(pagado) : '' };
+      return { etiqueta: 'Compra', tono: 'neutro', monto: $$(total), caption: 'pagó en el momento', extra: '' };
+    case 'pago_cli':
+      return { etiqueta: 'Pago', tono: 'pago', monto: '− ' + $$(a), caption: 'pagó', extra: '' };
+    case 'dev_cli':
+      return { etiqueta: 'Devolución', tono: 'pago', monto: '− ' + $$(a), caption: 'se le descontó', extra: '' };
+    case 'compra':
+      if(-d > 0.01) return { etiqueta: 'Le compraste', tono: 'prov', monto: '+ ' + $$(-d), caption: 'a cuenta',
+        extra: pagado > 0.01 ? 'Total ' + $$(total) + ' · pagaste ' + $$(pagado) : '' };
+      return { etiqueta: 'Le compraste', tono: 'neutro', monto: $$(total), caption: 'pagaste en el momento', extra: '' };
+    case 'pago_prov':
+      return { etiqueta: 'Le pagaste', tono: 'pago', monto: '− ' + $$(a), caption: 'pagaste', extra: '' };
+    case 'dev_prov':
+      return { etiqueta: 'Devolución', tono: 'pago', monto: '− ' + $$(a), caption: 'te descontó', extra: '' };
+    default:
+      return { etiqueta: 'Movimiento', tono: d > 0 ? 'deuda' : 'pago', monto: (d > 0 ? '+ ' : '− ') + $$(a), caption: '', extra: '' };
+  }
+}
+
+// Texto de la fila: resumen de ítems si hay, si no la descripción. (Sin escapar.)
+function cuentaDescripcion(m){
+  const items = m.items || [];
+  if((m.tipo === 'venta' || m.tipo === 'compra') && items.length){
+    return items.map(it => (it.producto || it.producto_insumo || '') + ' (' + _cantCorta(it.cantidad) + ')').join(', ');
+  }
+  return m.descripcion || '';
+}
+
+// "Última compra: 15/12 · $3.000" y similares, con el wording de cada tipo.
+function cuentaUltimos(movs){
+  const defs = [['venta','Última compra'], ['compra','Última compra que le hiciste'],
+                ['pago_cli','Último pago'], ['pago_prov','Último pago que le hiciste']];
+  const out = [];
+  defs.forEach(([tipo, rotulo]) => {
+    for(let i = (movs || []).length - 1; i >= 0; i--){
+      const m = movs[i];
+      if(m.tipo !== tipo) continue;
+      const f = String(m.fecha || '').slice(0, 10);
+      const monto = (tipo === 'venta' || tipo === 'compra') ? Number(m.total) || 0 : Math.abs(Number(m.delta) || 0);
+      out.push(rotulo + ': ' + f.slice(8, 10) + '/' + f.slice(5, 7) + ' · ' + $$(monto));
+      break;
+    }
+  });
+  return out;
+}
+
+// ---------- Dibujo ----------
 function renderCuentaContacto(h){
-  _cuentaMovs=h.movimientos; _cuentaNombre=h.contacto;
-  _botonesCuenta(h.movimientos.some(m=>m.tipo==='compra'));
-  const rows=h.movimientos.map((m,i)=>{
-    const pos=m.delta>=0;
-    const colorMonto=pos?'var(--rojo)':'var(--verde-c)';
-    const colorSaldo=m.saldo>0.01?'var(--rojo)':(m.saldo<-0.01?'var(--azul)':'var(--gris)');
-    return `<div class="ledger-row">
-      <div style="flex:1">
-        <div style="font-weight:500">${fmtFecha(m.fecha)}</div>
-        <div style="font-size:12px;color:var(--gris)">${esc(m.descripcion)}</div>
-        ${(m.tipo==='pago_cli'||m.tipo==='pago_prov')?`<div style="margin-top:4px;display:flex;gap:6px"><button class="btn btn-s btn-sm btn-ico" aria-label="Editar pago" onclick="editarPagoMov(${i})">${svgIcon('edit',16)}</button><button class="btn btn-s btn-sm btn-ico" aria-label="Eliminar pago" onclick="borrarPagoMov(${i})">${svgIcon('trash',16)}</button></div>`:''}
-      </div>
-      <div style="text-align:right;color:${colorMonto};font-weight:600;white-space:nowrap">${pos?'+':'−'}${$$(Math.abs(m.delta))}</div>
-      <div class="ledger-saldo" style="width:84px;text-align:right;color:${colorSaldo}">${$$(Math.abs(m.saldo))}</div>
-    </div>`;
-  }).join('');
-  const header=`<div style="display:flex;justify-content:space-between;font-size:11px;color:var(--gris);font-weight:600;padding:0 0 8px;text-transform:uppercase;letter-spacing:.4px"><span>Movimiento</span><span style="width:84px;text-align:right">Saldo</span></div>`;
-  document.getElementById('cuenta-tabla').innerHTML=h.movimientos.length?header+rows:'<div class="vacio"><span class="ico">📋</span>Sin movimientos</div>';
+  _cuentaMovs=h.movimientos; _cuentaNombre=h.contacto; _cuentaVerTodo=false;
+  _botonesCuenta(h.movimientos.some(m=>m.tipo==='compra'), h.movimientos.some(m=>m.tipo==='venta'));
+  _pintarCuentaLista();
 
   const saldo=h.saldo_total;
-  const box=document.getElementById('cuenta-saldo-box');
-  const lbl=document.getElementById('cuenta-saldo-label');
+  const soloCli=cuentaEsSoloCliente(h.movimientos);
+  const res=cuentaResumen(saldo,soloCli);
+  document.getElementById('cuenta-saldo-box').className='ec-resumen ec-bg-'+res.tono;
   const val=document.getElementById('cuenta-saldo');
+  val.textContent=res.frase; val.className='ec-frase ec-c-'+res.tono;
+  document.getElementById('cuenta-datos').innerHTML=cuentaUltimos(h.movimientos).map(t=>`<div>${esc(t)}</div>`).join('');
   const btnT=document.getElementById('btn-cuenta-total');
   const btnP=document.getElementById('btn-cuenta-parcial');
   if(saldo>0.01){
-    box.style.background='var(--rojo-s)'; lbl.textContent='Te debe'; lbl.style.color='var(--rojo)';
-    val.textContent=$$(saldo); val.style.color='var(--rojo)';
     btnT.style.display='block'; btnT.textContent='Registrar cobro total ('+$$(saldo)+')';
     btnP.style.display='block'; btnP.textContent='Registrar cobro parcial';
-  }else if(saldo<-0.01){
-    box.style.background='var(--azul-s)'; lbl.textContent='Le debés'; lbl.style.color='var(--azul)';
-    val.textContent=$$(-saldo); val.style.color='var(--azul)';
+  }else if(saldo<-0.01 && !soloCli){
+    // Cliente con saldo a favor: no se muestra nada acá (el modal de pago es de proveedores).
     btnT.style.display='block'; btnT.textContent='Registrar pago total ('+$$(-saldo)+')';
     btnP.style.display='block'; btnP.textContent='Registrar pago parcial';
   }else{
-    box.style.background='var(--verde-s)'; lbl.textContent='Al día'; lbl.style.color='var(--verde-c)';
-    val.textContent=$$(0); val.style.color='var(--verde-c)';
     btnT.style.display='none'; btnP.style.display='none';
   }
+}
+
+function _filaCuentaHTML(it, esProv){
+  const m=it.m, i=it.i;
+  const f=cuentaFila(m);
+  const sd=cuentaSaldoTexto(m.saldo, esProv);
+  const esPago=(m.tipo==='pago_cli'||m.tipo==='pago_prov');
+  let acc='';
+  if(m.tipo==='venta') acc+=`<button class="btn btn-s ec-btn" onclick="cuentaAbrirBoleta(${i})">${svgIcon('ticket',15)} Boleta</button>`;
+  if(esPago) acc+=`<button class="btn btn-s ec-btn ec-btn-ico" aria-label="Editar pago" onclick="editarPagoMov(${i})">${svgIcon('edit',16)}</button><button class="btn btn-s ec-btn ec-btn-ico" aria-label="Eliminar pago" onclick="borrarPagoMov(${i})">${svgIcon('trash',16)}</button>`;
+  return `<div class="ec-fila">
+    <div class="ec-linea">
+      <span class="ec-tipo ec-t-${f.tono}"${m.tipo==='venta'?' title="Venta a este cliente" aria-label="Venta a este cliente"':''}>${esc(f.etiqueta)}</span>
+      <span class="ec-fecha">${esc(cuentaFechaCorta(m.fecha))}</span>
+    </div>
+    <div class="ec-cuerpo">
+      <div class="ec-desc">${esc(cuentaDescripcion(m))}</div>
+      <div class="ec-monto ec-c-${f.tono}">${esc(f.monto)}${f.caption?`<small>${esc(f.caption)}</small>`:''}</div>
+    </div>
+    ${f.extra?`<div class="ec-extra">${esc(f.extra)}</div>`:''}
+    <div class="ec-saldo ec-c-${sd.tono}">${esc(sd.txt)}</div>
+    ${acc?`<div class="ec-acciones">${acc}</div>`:''}
+  </div>`;
+}
+
+function _pintarCuentaLista(){
+  const cont=document.getElementById('cuenta-tabla');
+  const movs=_cuentaMovs||[];
+  if(!movs.length){cont.innerHTML='<div class="vacio"><span class="ico">📋</span>Sin movimientos</div>';return;}
+  const esProv=cuentaEsProv(movs);
+  let items=cuentaOrdenar(movs);
+  const resto=items.length-CUENTA_MAX_INICIAL;
+  const recortar=!_cuentaVerTodo && resto>0;
+  if(recortar) items=items.slice(0,CUENTA_MAX_INICIAL);
+  cont.innerHTML=cuentaAgrupar(items).map(g=>
+    `<div class="ec-mes">${esc(g.titulo)}</div>`+g.filas.map(it=>_filaCuentaHTML(it,esProv)).join('')
+  ).join('')+(recortar?`<button class="btn btn-s ec-mas" onclick="cuentaVerMas()">Ver movimientos anteriores (${resto})</button>`:'');
+}
+
+function cuentaVerMas(){ _cuentaVerTodo=true; _pintarCuentaLista(); }
+
+// Boleta de una venta del historial. Si boletas.js no está, arma el comprobante
+// con lo que trae el movimiento.
+function cuentaAbrirBoleta(i){
+  const m=(_cuentaMovs||[])[i]; if(!m) return;
+  if(typeof abrirBoleta==='function'){ abrirBoleta(m.id, m.fecha); return; }
+  // Respaldo APROXIMADO: el historial no trae la forma de pago real, se deduce de lo pagado.
+  ticketVenta({pedido_id:m.id, fecha:m.fecha, cliente:_cuentaNombre,
+    forma_pago:(Number(m.pagado)||0)>=(Number(m.total)||0)?'efectivo':'credito',
+    monto_pagado:m.pagado, total:m.total, descripcion:m.descripcion, items:m.items||[]});
+}
+
+function cuentaVerBoletas(){
+  const nombre=_cuentaNombre;
+  cerrarModal('modal-contacto');
+  if(typeof abrirBoletasDe==='function') abrirBoletasDe(nombre);
 }
 
 function cuentaSaldarTotal(){

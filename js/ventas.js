@@ -208,12 +208,12 @@ function renderCarrito(){
       <div class="fila" style="gap:10px">
         <div class="campo" style="margin-bottom:0">
           <label for="kg-${i}">${unidLabel}</label>
-          <input type="number" id="kg-${i}" value="${item.kg}" placeholder="0" min="0" step="0.01"
+          <input type="number" id="kg-${i}" value="${esc(item.kg)}" placeholder="0" min="0" step="0.01"
             oninput="alCambiarKgCarrito(${i},this.value)" style="font-size:18px;font-weight:600"/>
         </div>
         <div class="campo" style="margin-bottom:0">
           <label for="monto-${i}">Monto a cobrar ($)</label>
-          <input type="number" id="monto-${i}" value="${item.monto}" placeholder="0" min="0" step="1"
+          <input type="number" id="monto-${i}" value="${esc(item.monto)}" placeholder="0" min="0" step="1"
             oninput="alCambiarMontoVenta(${i},this.value)" style="font-size:18px;font-weight:600"/>
         </div>
       </div>
@@ -392,11 +392,11 @@ function renderCarritoEdit(){
           <div class="fila" style="gap:8px">
             <div class="campo" style="margin-bottom:0">
               <label>${unidLabel}</label>
-              <input type="number" id="ekg-${i}" value="${item.kg}" placeholder="0" min="0" step="0.01" oninput="alCambiarKgEdit(${i},this.value)" style="font-size:18px;font-weight:600"/>
+              <input type="number" id="ekg-${i}" value="${esc(item.kg)}" placeholder="0" min="0" step="0.01" oninput="alCambiarKgEdit(${i},this.value)" style="font-size:18px;font-weight:600"/>
             </div>
             <div class="campo" style="margin-bottom:0">
               <label>Monto ($)</label>
-              <input type="number" id="emonto-${i}" value="${item.monto}" placeholder="0" min="0" step="1" oninput="alCambiarMontoEdit(${i},this.value)" style="font-size:18px;font-weight:600"/>
+              <input type="number" id="emonto-${i}" value="${esc(item.monto)}" placeholder="0" min="0" step="1" oninput="alCambiarMontoEdit(${i},this.value)" style="font-size:18px;font-weight:600"/>
             </div>
           </div>
           <div class="hint" id="ehint-${i}">${_hintVenta(item)}</div>

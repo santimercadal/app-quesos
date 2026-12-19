@@ -33,9 +33,15 @@ Seguridad:
   conscientemente (por ejemplo en una base de pruebas) hay que generar con la variable de entorno
   MIGRAR_FORZAR=si: entonces el 99_migrar.sql lleva la linea explicita que desactiva esa guarda.
 """
-import sys, os, json, re, hashlib, unicodedata
-from collections import Counter, OrderedDict
-from decimal import Decimal, ROUND_HALF_UP
+
+import hashlib
+import json
+import os
+import re
+import sys
+import unicodedata
+from collections import OrderedDict
+from decimal import ROUND_HALF_UP, Decimal
 
 SEP = '|'
 RESERVADOS = (SEP, '\n', '\r', '$mig$')
@@ -47,8 +53,10 @@ def J(partes):
     for v in partes:
         v = str(v)
         if any(c in v for c in RESERVADOS):
-            raise SystemExit('ABORTADO: un valor contiene un caracter reservado ("|", salto de linea o $mig$). '
-                             'Corregilo en la planilla y volve a exportar. Valor: ' + repr(v)[:80])
+            raise SystemExit(
+                'ABORTADO: un valor contiene un caracter reservado ("|", salto de linea o $mig$). '
+                'Corregilo en la planilla y volve a exportar. Valor: ' + repr(v)[:80]
+            )
         out.append(v)
     return SEP.join(out)
 
@@ -104,7 +112,7 @@ ID_RE = re.compile(r'^[A-Za-z]+-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})-\d+$
 
 def id_fecha(i):
     m = ID_RE.match(i or '')
-    return '%s-%s-%s' % m.groups()[:3] if m else None
+    return '-'.join(m.groups()[:3]) if m else None
 
 
 def main():
@@ -118,13 +126,19 @@ def main():
     if not os.path.exists(os.path.join(repo, '.git')):
         repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     out_real = os.path.realpath(out)
-    if os.path.normcase(out_real) == os.path.normcase(os.path.realpath(repo)) or        os.path.normcase(out_real).startswith(os.path.normcase(os.path.realpath(repo)) + os.sep):
-        raise SystemExit('ABORTADO: la carpeta de salida esta dentro del repo (%s). Usa una carpeta FUERA del repo.' % repo)
+    repo_real = os.path.normcase(os.path.realpath(repo))
+    if os.path.normcase(out_real) == repo_real or os.path.normcase(out_real).startswith(repo_real + os.sep):
+        raise SystemExit(
+            f'ABORTADO: la carpeta de salida esta dentro del repo ({repo}). Usa una carpeta FUERA del repo.'
+        )
     os.makedirs(out, exist_ok=True)
 
     def load(n):
         p = os.path.join(src, n + '.json')
-        return json.load(open(p, encoding='utf-8')) if os.path.exists(p) else []
+        if not os.path.exists(p):
+            return []
+        with open(p, encoding='utf-8') as fh:
+            return json.load(fh)
 
     Prod, Cli, Prov = load('Productos'), load('Clientes'), load('Proveedores')
     Ped, Ven, PagC = load('Pedidos'), load('Ventas'), load('Pagos_Clientes')
@@ -144,19 +158,30 @@ def main():
 
     for r in Cli:
         uso('C', limpiar(r['nombre']) + ' ' + limpiar(r.get('apellido')))
-    for r in Ped: uso('C', r['cliente'])
-    for r in PagC: uso('C', r['cliente'])
+    for r in Ped:
+        uso('C', r['cliente'])
+    for r in PagC:
+        uso('C', r['cliente'])
     for r in Dev:
         uso('C' if r.get('tipo') == 'cliente' else 'P', r['contraparte'])
-    for r in Prov: uso('P', r['nombre'])
-    for r in Comp: uso('P', r['proveedor'])
-    for r in PagP: uso('P', r['proveedor'])
-    for r in Prod: uso('P', r.get('proveedor'))
-    for r in Prod: uso('R', r['nombre'])
-    for r in Ven: uso('R', r['producto'])
-    for r in Comp: uso('R', r['producto_insumo'])
-    for r in Aju: uso('R', r['producto'])
-    for r in Dev: uso('R', r['producto'])
+    for r in Prov:
+        uso('P', r['nombre'])
+    for r in Comp:
+        uso('P', r['proveedor'])
+    for r in PagP:
+        uso('P', r['proveedor'])
+    for r in Prod:
+        uso('P', r.get('proveedor'))
+    for r in Prod:
+        uso('R', r['nombre'])
+    for r in Ven:
+        uso('R', r['producto'])
+    for r in Comp:
+        uso('R', r['producto_insumo'])
+    for r in Aju:
+        uso('R', r['producto'])
+    for r in Dev:
+        uso('R', r['producto'])
 
     canon = {}
     variantes = 0
@@ -166,7 +191,7 @@ def main():
             canon[(dom, k)] = best
             if len(forms) > 1:
                 variantes += len(forms) - 1
-                informe.append('variantes unificadas [%s]: %d formas -> 1 (%d usos)' % (dom, len(forms), sum(forms.values())))
+                informe.append(f'variantes unificadas [{dom}]: {len(forms)} formas -> 1 ({sum(forms.values())} usos)')
 
     def cn(dom, v):
         v = limpiar(v)
@@ -188,7 +213,7 @@ def main():
         full = limpiar(nom + ' ' + ape)
         c = canon[('C', norm(full))]
         if c != full:  # misma clave, distinta capitalizacion: respetar el corte nombre/apellido
-            nom, ape = c[:len(nom)], c[len(nom):].strip()
+            nom, ape = c[: len(nom)], c[len(nom) :].strip()
         vistos.add(norm(full))
         cl_rows.append([nom, ape, txt(r.get('celular'))])
     extra_cli = 0
@@ -212,11 +237,24 @@ def main():
     tablas['prov'] = [J(x) for x in pv_rows]
 
     # Productos (stock tal cual de la hoja, a 3 decimales)
-    tablas['prod'] = [J([cn('R', r['nombre']), r['unidad'], num(r['precio']), num(r['precio_costo']),
-                                cn('P', r.get('proveedor')), r3(r['stock'])]) for r in Prod]
+    tablas['prod'] = [
+        J(
+            [
+                cn('R', r['nombre']),
+                r['unidad'],
+                num(r['precio']),
+                num(r['precio_costo']),
+                cn('P', r.get('proveedor')),
+                r3(r['stock']),
+            ]
+        )
+        for r in Prod
+    ]
     cat = {norm(r['nombre']) for r in Prod}
-    fuera = sorted({canon[('R', norm(r['producto_insumo']))] for r in Comp if norm(r['producto_insumo']) not in cat} |
-                   {canon[('R', norm(r['producto']))] for r in Ven if norm(r['producto']) not in cat})
+    fuera = sorted(
+        {canon[('R', norm(r['producto_insumo']))] for r in Comp if norm(r['producto_insumo']) not in cat}
+        | {canon[('R', norm(r['producto']))] for r in Ven if norm(r['producto']) not in cat}
+    )
 
     # Pedidos
     ped_idx, fix_ped, lines = {}, [], []
@@ -230,27 +268,58 @@ def main():
             f = idf
         if idf and f == idf:
             f = ''
-        lines.append([pid, f, di('C', cn('C', r['cliente'])), r['forma_pago'], num(r['monto_pagado']),
-                      num(r['total']), limpiar(r['descripcion']), di('O', r['operador'])])
+        lines.append(
+            [
+                pid,
+                f,
+                di('C', cn('C', r['cliente'])),
+                r['forma_pago'],
+                num(r['monto_pagado']),
+                num(r['total']),
+                limpiar(r['descripcion']),
+                di('O', r['operador']),
+            ]
+        )
     tablas['ped'] = [J(x) for x in lines]
 
-    tablas['ven'] = [J([r['id'], str(ped_idx[r['pedido_id']]), di('R', cn('R', r['producto'])), num(r['cantidad']),
-                               num(r['precio_unitario']), num(r['subtotal'])]) for r in Ven]
+    tablas['ven'] = [
+        J(
+            [
+                r['id'],
+                str(ped_idx[r['pedido_id']]),
+                di('R', cn('R', r['producto'])),
+                num(r['cantidad']),
+                num(r['precio_unitario']),
+                num(r['subtotal']),
+            ]
+        )
+        for r in Ven
+    ]
 
     # Pagos clientes
     fix_pc, lines = [], []
     for r in PagC:
         f, idf = r['fecha'], id_fecha(r['id'])
         if idf and f != idf:
-            fix_pc.append(r['id']); f = idf
+            fix_pc.append(r['id'])
+            f = idf
         if idf and f == idf:
             f = ''
-        lines.append([r['id'], f, di('C', cn('C', r['cliente'])), num(r['monto']), di('N', txt(r.get('nota'))), di('O', r['operador'])])
+        lines.append(
+            [
+                r['id'],
+                f,
+                di('C', cn('C', r['cliente'])),
+                num(r['monto']),
+                di('N', txt(r.get('nota'))),
+                di('O', r['operador']),
+            ]
+        )
     tablas['pc'] = [J(x) for x in lines]
 
     # Compras: una fila por item -> cabecera + items
     grupos = OrderedDict()
-    for i, r in enumerate(Comp):
+    for r in Comp:
         g = r.get('compra_id') or r['id']
         grupos.setdefault(g, []).append(r)
     cab, items, gidx, dif_comp = [], [], {}, 0
@@ -263,11 +332,31 @@ def main():
             dif_comp += 1
         elif idf:
             f = ''
-        cab.append(J([g, f, di('P', cn('P', p['proveedor'])), p['forma_pago'],
-                             num(sum(Decimal(num(x['monto_pagado'])) for x in rs)), di('O', p['operador'])]))
+        cab.append(
+            J(
+                [
+                    g,
+                    f,
+                    di('P', cn('P', p['proveedor'])),
+                    p['forma_pago'],
+                    num(sum(Decimal(num(x['monto_pagado'])) for x in rs)),
+                    di('O', p['operador']),
+                ]
+            )
+        )
         for x in rs:
-            items.append(J([x['id'], str(gi), di('R', cn('R', x['producto_insumo'])), num(x['cantidad']),
-                                   num(x['costo_unitario']), num(x['total'])]))
+            items.append(
+                J(
+                    [
+                        x['id'],
+                        str(gi),
+                        di('R', cn('R', x['producto_insumo'])),
+                        num(x['cantidad']),
+                        num(x['costo_unitario']),
+                        num(x['total']),
+                    ]
+                )
+            )
     tablas['comp'], tablas['compi'] = cab, items
 
     # Pagos proveedores
@@ -275,7 +364,8 @@ def main():
     for r in PagP:
         f, idf = r['fecha'], id_fecha(r['id'])
         if idf and f != idf:
-            fix_pp.append(r['id']); f = idf
+            fix_pp.append(r['id'])
+            f = idf
         if idf and f == idf:
             f = ''
         lines.append(J([r['id'], f, di('P', cn('P', r['proveedor'])), num(r['monto']), di('O', r['operador'])]))
@@ -285,18 +375,44 @@ def main():
     lines = []
     for r in Dev:
         dom = 'C' if r['tipo'] == 'cliente' else 'P'
-        lines.append(J([r['id'], r['fecha'], r['tipo'], cn(dom, r['contraparte']), limpiar(r.get('referencia_id')),
-                               cn('R', r['producto']), num(r['cantidad']), num(r['monto']), limpiar(r.get('motivo')),
-                               r.get('resolucion') or 'pendiente', limpiar(r.get('operador'))]))
+        lines.append(
+            J(
+                [
+                    r['id'],
+                    r['fecha'],
+                    r['tipo'],
+                    cn(dom, r['contraparte']),
+                    limpiar(r.get('referencia_id')),
+                    cn('R', r['producto']),
+                    num(r['cantidad']),
+                    num(r['monto']),
+                    limpiar(r.get('motivo')),
+                    r.get('resolucion') or 'pendiente',
+                    limpiar(r.get('operador')),
+                ]
+            )
+        )
     tablas['dev'] = lines
 
     # Ajustes de stock; timestamp tomado de la auditoria si hay el mismo numero de 'ajustarStock'
     aj_ts = [a['timestamp'] for a in Aud if a['accion'] == 'ajustarStock']
     usar_ts = len(aj_ts) == len(Aju)
-    informe.append('ajustes_stock: timestamps desde auditoria = %s' % usar_ts)
-    tablas['aju'] = [J([r['fecha'], cn('R', r['producto']), r['modo'], r3(r['anterior']), r3(r['nueva']),
-                               limpiar(r.get('motivo')), limpiar(r.get('operador')),
-                               re.sub(r'\D', '', aj_ts[i]) if usar_ts else '']) for i, r in enumerate(Aju)]
+    informe.append(f'ajustes_stock: timestamps desde auditoria = {usar_ts}')
+    tablas['aju'] = [
+        J(
+            [
+                r['fecha'],
+                cn('R', r['producto']),
+                r['modo'],
+                r3(r['anterior']),
+                r3(r['nueva']),
+                limpiar(r.get('motivo')),
+                limpiar(r.get('operador')),
+                re.sub(r'\D', '', aj_ts[i]) if usar_ts else '',
+            ]
+        )
+        for i, r in enumerate(Aju)
+    ]
 
     # Auditoria (ts en hora de Montevideo)
     lines = []
@@ -308,11 +424,15 @@ def main():
         lines.append(J([ts, f, di('A', a['accion']), limpiar(a['detalle']), di('O', a['operador'])]))
     tablas['aud'] = lines
 
-    for nombre, ids in (('pedidos', [r['pedido_id'] for r in Ped]), ('pagos_clientes', [r['id'] for r in PagC]),
-                        ('compras', list(grupos)), ('pagos_proveedores', [r['id'] for r in PagP])):
+    for nombre, ids in (
+        ('pedidos', [r['pedido_id'] for r in Ped]),
+        ('pagos_clientes', [r['id'] for r in PagC]),
+        ('compras', list(grupos)),
+        ('pagos_proveedores', [r['id'] for r in PagP]),
+    ):
         for i in ids:
             if not ID_RE.match(i or ''):
-                raise SystemExit('id con formato inesperado en %s: %r' % (nombre, i))
+                raise SystemExit(f'id con formato inesperado en {nombre}: {i!r}')
     # diccionarios
     tablas['dict'] = [J([k] + list(d.keys())) for k, d in dicts.items()]
 
@@ -320,47 +440,64 @@ def main():
     for f in os.listdir(out):
         if re.fullmatch(r'10_stage_\d{3}\.sql|00_stage_ddl\.sql|99_migrar\.sql|manifiesto\.txt', f):
             os.remove(os.path.join(out, f))
-    open(os.path.join(out, '00_stage_ddl.sql'), 'w', encoding='utf-8').write(
-        "create table if not exists app.migra_stage (k text not null, part int not null, txt text not null, primary key (k, part));\n"
-        "alter table app.migra_stage enable row level security;\ntruncate app.migra_stage;\n")
+    with open(os.path.join(out, '00_stage_ddl.sql'), 'w', encoding='utf-8') as fh:
+        fh.write(
+            'create table if not exists app.migra_stage '
+            '(k text not null, part int not null, txt text not null, primary key (k, part));\n'
+            'alter table app.migra_stage enable row level security;\ntruncate app.migra_stage;\n'
+        )
     partes, manifest = [], []
     for k, ls in tablas.items():
         buf, n, size = [], 1, 0
-        for l in ls + [None]:
-            if l is None or (size + len(l) > CHUNK and buf):
+        for linea in [*ls, None]:
+            if linea is None or (size + len(linea) > CHUNK and buf):
                 partes.append((k, n, '\n'.join(buf)))
                 buf, size, n = [], 0, n + 1
-            if l is not None:
-                buf.append(l); size += len(l) + 1
+            if linea is not None:
+                buf.append(linea)
+                size += len(linea) + 1
     i = 0
     cur, curs = [], 0
     files = []
     for k, n, t in partes:
-        stmt = "insert into app.migra_stage values ('%s',%d,$mig$%s$mig$);\n" % (k, n, t)
-        manifest.append('%s %d %s' % (k, n, hashlib.md5(t.encode('utf-8')).hexdigest()))
+        stmt = f"insert into app.migra_stage values ('{k}',{n},$mig${t}$mig$);\n"
+        manifest.append(f'{k} {n} {hashlib.md5(t.encode("utf-8")).hexdigest()}')
         if curs + len(stmt) > 30000 and cur:
-            files.append(''.join(cur)); cur, curs = [], 0
-        cur.append(stmt); curs += len(stmt)
+            files.append(''.join(cur))
+            cur, curs = [], 0
+        cur.append(stmt)
+        curs += len(stmt)
     if cur:
         files.append(''.join(cur))
     for j, c in enumerate(files, 1):
-        open(os.path.join(out, '10_stage_%03d.sql' % j), 'w', encoding='utf-8').write(c)
-    open(os.path.join(out, 'manifiesto.txt'), 'w').write('\n'.join(manifest) + '\n')
-    open(os.path.join(out, '99_migrar.sql'), 'w', encoding='utf-8').write(
-        SQL_MIGRAR.replace('-- @FORZAR@', "select set_config('app.migrar_forzar', 'si', true);  -- FORZADO conscientemente (MIGRAR_FORZAR=si)"
-                           if os.environ.get('MIGRAR_FORZAR') == 'si' else '-- (guarda de uso real activa)'))
+        with open(os.path.join(out, f'10_stage_{j:03d}.sql'), 'w', encoding='utf-8') as fh:
+            fh.write(c)
+    with open(os.path.join(out, 'manifiesto.txt'), 'w', encoding='utf-8') as fh:
+        fh.write('\n'.join(manifest) + '\n')
+    forzar = (
+        "select set_config('app.migrar_forzar', 'si', true);  -- FORZADO conscientemente (MIGRAR_FORZAR=si)"
+        if os.environ.get('MIGRAR_FORZAR') == 'si'
+        else '-- (guarda de uso real activa)'
+    )
+    with open(os.path.join(out, '99_migrar.sql'), 'w', encoding='utf-8') as fh:
+        fh.write(SQL_MIGRAR.replace('-- @FORZAR@', forzar))
 
-    print('filas hoja: productos=%d clientes=%d proveedores=%d pedidos=%d ventas=%d pagos_clientes=%d compras(lineas)=%d '
-          'compras(cabeceras)=%d pagos_proveedores=%d devoluciones=%d ajustes=%d auditoria=%d'
-          % (len(Prod), len(Cli), len(Prov), len(Ped), len(Ven), len(PagC), len(Comp), len(grupos), len(PagP), len(Dev), len(Aju), len(Aud)))
-    print('clientes agregados por uso: %d | proveedores agregados por uso: %d' % (extra_cli, extra_prov))
-    print('variantes de nombre unificadas: %d' % variantes)
-    print('fechas corregidas: pedidos=%s pagos_clientes=%s pagos_proveedores=%s | compras con fecha distinta al id (no tocadas)=%d'
-          % (fix_ped, fix_pc, fix_pp, dif_comp))
+    print(
+        f'filas hoja: productos={len(Prod)} clientes={len(Cli)} proveedores={len(Prov)} pedidos={len(Ped)} '
+        f'ventas={len(Ven)} pagos_clientes={len(PagC)} compras(lineas)={len(Comp)} '
+        f'compras(cabeceras)={len(grupos)} pagos_proveedores={len(PagP)} devoluciones={len(Dev)} '
+        f'ajustes={len(Aju)} auditoria={len(Aud)}'
+    )
+    print(f'clientes agregados por uso: {extra_cli} | proveedores agregados por uso: {extra_prov}')
+    print(f'variantes de nombre unificadas: {variantes}')
+    print(
+        f'fechas corregidas: pedidos={fix_ped} pagos_clientes={fix_pc} pagos_proveedores={fix_pp} '
+        f'| compras con fecha distinta al id (no tocadas)={dif_comp}'
+    )
     print('productos fuera de catalogo:', fuera)
-    for l in informe:
-        print(l)
-    print('partes: %d, archivos de carga: %d, bytes payload: %d' % (len(partes), len(files), sum(len(t) for _, _, t in partes)))
+    for linea in informe:
+        print(linea)
+    print(f'partes: {len(partes)}, archivos de carga: {len(files)}, bytes payload: {sum(len(t) for _, _, t in partes)}')
 
 
 SQL_MIGRAR = r"""-- Migracion desde la planilla. Sin datos: lee app.migra_stage. Una sola transaccion, re-ejecutable.
@@ -453,7 +590,7 @@ insert into app.auditoria (ts, fecha, accion, detalle, operador)
 
 drop table app.migra_stage;
 commit;
-"""
+"""  # noqa: E501
 
 if __name__ == '__main__':
     main()

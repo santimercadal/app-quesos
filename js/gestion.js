@@ -225,7 +225,7 @@ function filtrarDevoluciones(filtro){
           <div class="item-det" style="color:var(--gris)">${esc(d.motivo)}</div>
           ${d.referencia_id?`<div class="item-det" style="font-size:11px;color:var(--gris)">Ref: ${esc(d.referencia_id)}</div>`:''}
           <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">
-            <span style="font-size:12px;color:${colorRes[d.resolucion]||'var(--gris)'};font-weight:600">${labelRes[d.resolucion]||d.resolucion}</span>
+            <span style="font-size:12px;color:${colorRes[d.resolucion]||'var(--gris)'};font-weight:600">${esc(labelRes[d.resolucion]||d.resolucion)}</span>
             ${d.resolucion==='pendiente'?`
               <button class="btn btn-s btn-sm" onclick="resolverDevolucion('${escJS(d.id)}','acreditado')">Acreditado</button>
               <button class="btn btn-s btn-sm" onclick="resolverDevolucion('${escJS(d.id)}','devuelto_dinero')">Devolvieron $$</button>
@@ -274,9 +274,9 @@ function renderCompraEditItems(){
           </div>
           <div class="fila" style="gap:8px">
             <div class="campo" style="margin-bottom:0"><label>Cantidad</label>
-              <input type="number" value="${item.cantidad}" min="0" step="0.01" placeholder="0" oninput="alCambiarCantCompraEdit(${i},this.value)" style="font-size:18px;font-weight:600"/></div>
+              <input type="number" value="${esc(item.cantidad)}" min="0" step="0.01" placeholder="0" oninput="alCambiarCantCompraEdit(${i},this.value)" style="font-size:18px;font-weight:600"/></div>
             <div class="campo" style="margin-bottom:0"><label>Precio total ($)</label>
-              <input type="number" value="${item.total}" min="0" step="1" placeholder="0" oninput="alCambiarTotalCompraEdit(${i},this.value)" style="font-size:18px;font-weight:600"/></div>
+              <input type="number" value="${esc(item.total)}" min="0" step="1" placeholder="0" oninput="alCambiarTotalCompraEdit(${i},this.value)" style="font-size:18px;font-weight:600"/></div>
           </div>
           <div class="hint gris" id="echint-${i}">${_echintTxt(i)}</div>
         </div>

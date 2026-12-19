@@ -356,7 +356,6 @@ body.dark .rep-card.grande{ background:linear-gradient(140deg, rgba(245,194,77,.
   color:#fff;
   box-shadow:0 6px 18px rgba(71,103,125,.32), inset 0 1px 0 rgba(255,255,255,.28);
 }
-body.dark .btn-p{ background:linear-gradient(180deg,#5d88a1,#4a7189); color:#fff }
 .btn-s{
   background:rgba(255,255,255,.72);
   color:var(--texto);
@@ -414,7 +413,6 @@ body.dark .btn-grande{
   border-color:rgba(143,188,216,.22);
   box-shadow:0 12px 30px rgba(0,0,0,.42), inset 0 1px 0 rgba(200,230,250,.16);
 }
-body.dark .btn-p{ background:linear-gradient(180deg,#5f93b4,#4b7a99); color:#fff; box-shadow:0 6px 18px rgba(80,130,165,.35) }
 body.dark .rep-card.grande{ background:linear-gradient(140deg, rgba(245,194,77,.14), #182531 60%, rgba(143,188,216,.14)) }
 
 /* Iconos de los cuatro accesos grandes: blancos en oscuro, ambar en claro. */
@@ -510,8 +508,8 @@ body.dark .modal-fondo, body.dark .sidebar-backdrop{ background:rgba(0,0,0,.62) 
 
 /* --- Toast --- */
 #toast{ background:#2b3f4d; border:1px solid rgba(255,255,255,.14) }
-#toast.exito{ background:#4e9b45 }
-#toast.error{ background:#d8564a }
+#toast.exito{ background:#3b7c34 }
+#toast.error{ background:#b8473d }
 #toast.guardando{ background:#e4a228; color:#3d2a00 }
 
 /* La red de seguridad de más arriba ya no hace falta: nunca hay desenfoque. */
@@ -840,7 +838,7 @@ input:focus,select:focus,textarea:focus{ border-color:var(--ambar); box-shadow:0
 .btn{ min-height:48px; border-radius:14px; font-weight:600 }
 .btn-p,body.dark .btn-p{ background:var(--ambar); color:#1e2a33; box-shadow:none; font-weight:700 }
 .btn-s{ background:var(--blanco); border:1px solid var(--borde-in); color:var(--pizarra-d); box-shadow:none }
-.btn-r{ background:#c5544a; box-shadow:none }
+.btn-r{ background:#b8473d; box-shadow:none }
 .btn-sm{ min-height:40px; border-radius:12px; padding:8px 12px; font-size:13px }
 .pantalla > .btn-p{ min-height:56px; border-radius:16px; font-size:16px }
 button[onclick^="agregarItem"].btn-s{ background:transparent; border:1px dashed #d9cbb0; color:var(--pizarra-d) }
@@ -870,8 +868,8 @@ body.dark .badge-credito{ background:#33201f; color:#ff8577 }
 body.dark .badge-trans{ background:#1c2c39; color:#8fbcd8 }
 
 /* --- Inicio: Nueva venta en tinta, accesos chicos alineados a la izquierda --- */
-.acceso-hero,body.dark .acceso-hero{ background:var(--tinta); color:#fbf6ea; box-shadow:none; border-radius:22px; padding:16px 18px }
-body.dark .acceso-hero{ border:1px solid var(--borde) }
+.acceso-hero,body.dark .acceso-hero{ background:var(--tinta); color:#fbf6ea; box-shadow:none; border-radius:22px; padding:16px 18px; border:1px solid transparent }
+body.dark .acceso-hero{ border-color:var(--borde) }
 .acceso-hero-ico{ width:40px; height:44px; background:none; border-radius:0 }
 .acceso-hero-ico svg{ width:30px; height:30px; color:#fff }
 .acceso-hero-tit{ font-size:17px; font-weight:600; letter-spacing:0 }
@@ -937,8 +935,8 @@ body.dark .pay-opt{ color:var(--texto) }
 body.dark .chip-cli.activo{ color:var(--ambar-c) }
 
 .total-bar{ border-radius:16px; padding:14px 18px }
-.total-bar--venta,body.dark .total-bar--venta{ background:var(--tinta); box-shadow:none }
-body.dark .total-bar--venta{ border:1px solid var(--borde) }
+.total-bar--venta,body.dark .total-bar--venta{ background:var(--tinta); box-shadow:none; border:1px solid transparent }
+body.dark .total-bar--venta{ border-color:var(--borde) }
 .total-bar--compra{ background:#a23b33; box-shadow:none }
 .total-bar .tb-label{ text-transform:none; letter-spacing:0; font-size:14px; font-weight:500; opacity:.85 }
 .total-bar .tb-val{ font-family:var(--f-titulo); font-size:28px; font-weight:600; letter-spacing:-.4px }
@@ -1016,7 +1014,9 @@ body.dark .emoji-op{ background:#1b2a38; border-color:#33485a }
 body.dark .modal{ border:1px solid rgba(143,188,216,.16); box-shadow:0 24px 60px rgba(0,0,0,.55) }
 @keyframes modalAparece{ from{ opacity:0; transform:translateY(14px) scale(.97) } to{ opacity:1; transform:none } }
 @keyframes fondoAparece{ from{ opacity:0 } to{ opacity:1 } }
-@media (prefers-reduced-motion:reduce){ .modal,.modal-fondo.visible{ animation:none } }
+/* body.dark .modal tiene más especificidad que .modal: sin incluirlo, en oscuro la
+   animación volvía a correr al cambiar de tema con una ventana abierta (salto). */
+@media (prefers-reduced-motion:reduce){ .modal,body.dark .modal,.modal-fondo.visible{ animation:none } }
 /* Con una ventana abierta, la pantalla de atrás no scrollea */
 body:has(.modal-fondo.visible){ overflow:hidden }
 .modal-titulo{ margin-bottom:18px }
@@ -1090,3 +1090,111 @@ body{ padding-bottom:calc(24px + env(safe-area-inset-bottom, 0px)) }
 .modal-fondo{ padding-top:calc(16px + env(safe-area-inset-top, 0px)); padding-bottom:calc(16px + env(safe-area-inset-bottom, 0px)) }
 #toast{ bottom:calc(88px + env(safe-area-inset-bottom, 0px)) }
 #barra-update{ bottom:calc(16px + env(safe-area-inset-bottom, 0px)) }
+
+/* ===== ESTADO DE CUENTA ===== */
+.ec-resumen{border-radius:var(--r-lg,18px);padding:16px;margin-bottom:14px;background:var(--gris-c);text-align:center}
+.ec-resumen.ec-bg-deuda{background:var(--rojo-s)}
+.ec-resumen.ec-bg-prov{background:var(--azul-s)}
+.ec-resumen.ec-bg-ok{background:var(--verde-s)}
+.ec-frase{font-size:30px;font-weight:800;line-height:1.15;letter-spacing:-.3px;font-variant-numeric:tabular-nums;color:var(--texto)}
+.ec-datos{margin-top:8px;font-size:14px;color:var(--gris);line-height:1.5;font-variant-numeric:tabular-nums}
+.ec-datos:empty{display:none}
+.ec-c-deuda{color:var(--rojo)}
+.ec-c-prov{color:var(--azul)}
+.ec-c-ok{color:var(--verde-c)}
+.ec-c-pago{color:var(--verde-c)}
+.ec-c-neutro{color:var(--texto)}
+.ec-envio{background:var(--gris-c);border:1px solid var(--borde);border-radius:var(--radio,18px);padding:12px;margin-bottom:8px}
+.ec-rotulo{font-size:14px;font-weight:700;color:var(--texto);margin-bottom:8px}
+.ec-rango{gap:6px;margin-bottom:8px}
+.ec-chip{flex:1;min-height:44px;font-size:14px}
+.ec-mandar{min-height:52px;font-size:16px;font-weight:700;border:1px solid var(--azul-c);color:var(--azul)}
+.ec-mes{font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;color:var(--gris);padding:14px 0 6px;border-bottom:2px solid var(--borde)}
+.ec-fila{padding:12px 0;border-bottom:1px solid var(--borde)}
+.ec-linea{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.ec-tipo{font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;border:1px solid transparent;background:var(--gris-c);color:var(--texto)}
+.ec-t-deuda{background:var(--rojo-s);color:var(--rojo)}
+.ec-t-prov{background:var(--azul-s);color:var(--azul)}
+.ec-t-pago{background:var(--verde-s);color:var(--verde-c)}
+.ec-fecha{font-size:14px;color:var(--gris);font-weight:600;font-variant-numeric:tabular-nums}
+.ec-cuerpo{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.ec-desc{flex:1;min-width:0;font-size:15px;line-height:1.35;color:var(--texto);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+.ec-monto{flex:none;text-align:right;font-size:18px;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ec-monto small{display:block;font-size:13px;font-weight:600;color:var(--gris)}
+.ec-extra{font-size:13px;color:var(--gris);margin-top:2px;font-variant-numeric:tabular-nums}
+.ec-saldo{font-size:14px;font-weight:700;margin-top:6px;font-variant-numeric:tabular-nums}
+.ec-acciones{display:flex;gap:8px;margin-top:8px}
+.ec-btn{width:auto;min-height:44px;padding:8px 14px;font-size:14px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.ec-btn-ico{min-width:44px;padding:8px}
+.ec-mas{margin-top:12px;min-height:48px}
+/* ===== FIN ESTADO DE CUENTA ===== */
+
+/* ===== REPORTES ===== */
+.rep-importante{ border-left:4px solid var(--amarillo) }
+.rep-lista{ list-style:disc; margin:6px 0 0; padding-left:20px; font-size:14px; line-height:1.5 }
+.rep-lista li{ padding:2px 0 }
+.rep-lista li:empty{ display:none }
+.rep-grid3{ grid-template-columns:repeat(3,1fr); gap:8px }
+.rep-grid3 .rep-card{ padding:10px 6px; min-width:0 }
+.rep-grid3 .rep-card .rv{ font-size:17px }
+.rep-linea-chica{ font-size:12px; color:var(--gris); text-align:center; margin:-4px 0 12px }
+.rep-linea-chica .neg{ color:var(--rojo) }
+.rep-nota{ font-size:12px; color:var(--gris) }
+.rep-fiado-barra{ display:flex; height:14px; border-radius:7px; overflow:hidden; background:var(--gris-c); margin:10px 0 12px }
+.rep-fiado-cobrado{ background:var(--verde-c); height:100% }
+.rep-fiado-cuenta{ background:var(--amarillo); height:100% }
+.rep-fiado-cifras{ display:grid; gap:6px }
+.rep-fiado-cifras > div{ display:flex; align-items:center; gap:8px; font-size:14px }
+.rep-cifra{ margin-left:auto; font-size:16px; white-space:nowrap }
+.rep-punto{ width:10px; height:10px; border-radius:50%; flex:none }
+.rep-punto.cobrado{ background:var(--verde-c) }
+.rep-punto.cuenta{ background:var(--amarillo) }
+.rep-semana{ display:flex; gap:6px; align-items:flex-end; margin-top:12px }
+.rep-sem-col{ flex:1; min-width:0; display:flex; flex-direction:column; align-items:center; gap:4px }
+.rep-sem-val{ font-size:11px; color:var(--gris); white-space:nowrap }
+.rep-sem-barra{ width:100%; height:80px; display:flex; flex-direction:column; justify-content:flex-end }
+.rep-sem-barra > div{ background:var(--azul-c); border-radius:4px 4px 0 0; min-height:3px }
+.rep-sem-col.mejor .rep-sem-barra > div{ background:var(--amarillo) }
+.rep-sem-col.mejor .rep-sem-val{ color:inherit; font-weight:700 }
+.rep-sem-dia{ font-size:12px; font-weight:700; color:var(--gris) }
+.rep-deudor{ display:flex; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid var(--borde) }
+.rep-deudor-nom{ flex:1; min-width:0; font-size:14px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.rep-ver{ border:1px solid var(--borde); background:transparent; color:var(--azul); border-radius:8px; padding:6px 10px; font-size:12px; font-weight:600; cursor:pointer; flex:none; min-height:32px }
+/* ===== FIN REPORTES ===== */
+
+/* ===== BOLETAS (historial) ===== */
+.boletas-otros-dias{
+  width:100%; margin-top:10px; min-height:52px; padding:14px; cursor:pointer;
+  background:var(--blanco); border:2px solid var(--azul-c); border-radius:14px;
+  color:var(--azul); font-size:16px; font-weight:700;
+}
+.b-buscador{ position:relative; margin-bottom:12px }
+.b-buscador input{ font-size:18px; min-height:56px; padding-right:52px }
+.b-limpiar{
+  position:absolute; right:6px; top:50%; transform:translateY(-50%);
+  width:44px; height:44px; border:0; border-radius:50%; background:transparent;
+  color:var(--gris); font-size:30px; line-height:1; cursor:pointer;
+}
+.b-chips{ flex-wrap:nowrap; gap:4px; padding:4px 3px; margin-bottom:12px }
+.b-chips .tab{ flex:1 1 0; min-width:0; min-height:44px; font-size:13px; padding:8px 2px; white-space:nowrap }
+.b-dia-label{ display:block; font-size:14px; font-weight:700; color:var(--gris); margin-bottom:6px }
+#b-dia{ margin-bottom:16px; font-size:17px; min-height:52px }
+.b-cuenta{ font-size:14px; color:var(--gris); margin-bottom:8px }
+.b-ultimo-anio{ margin-top:-4px; font-size:13px; opacity:.8 }
+.b-dia-titulo{ font-size:15px; font-weight:700; color:var(--gris); margin:16px 0 8px; text-transform:none }
+.b-card{
+  background:var(--blanco); border:1px solid var(--borde); border-radius:16px;
+  padding:14px 16px; margin-bottom:12px; box-shadow:var(--sombra-sm);
+}
+.b-fila{ display:flex; align-items:baseline; justify-content:space-between; gap:10px }
+.b-cliente{ font-size:16px; font-weight:700; min-width:0; overflow-wrap:anywhere }
+.b-total{ font-size:22px; font-weight:800; color:var(--azul); flex-shrink:0 }
+.b-meta{ justify-content:flex-start; align-items:center; margin-top:6px; flex-wrap:wrap }
+.b-debe{ color:var(--rojo); font-size:14px; font-weight:700 }
+.b-items{ margin-top:8px; font-size:14px; color:var(--gris); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.b-id{ margin-top:6px; font-size:12px; color:var(--gris); opacity:.85; overflow-wrap:anywhere }
+.b-ver{ margin-top:12px; min-height:52px; display:flex; align-items:center; justify-content:center; gap:8px; font-size:17px }
+.b-mas{ min-height:52px; margin:4px 0 12px }
+.b-tip{ margin-top:8px; font-size:14px }
+.b-reintentar{ margin-top:16px; max-width:260px }
+/* ===== FIN BOLETAS ===== */

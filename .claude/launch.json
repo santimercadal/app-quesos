@@ -1,0 +1,25 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "app-quesos",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8000",
+        "--bind",
+        "127.0.0.1"
+      ],
+      "port": 8000
+    },
+    {
+      "name": "app-quesos-prueba",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "tests/servidor_prueba.js"
+      ],
+      "port": 8001
+    }
+  ]
+}

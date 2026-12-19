@@ -97,11 +97,11 @@ function renderCompraItems(){
           <div class="fila" style="gap:8px">
             <div class="campo" style="margin-bottom:0">
               <label>Peso / Cantidad</label>
-              <input type="number" id="cqty-${i}" value="${item.cantidad}" min="0" step="0.01" placeholder="0" oninput="alCambiarCantCompra(${i},this.value)" style="font-size:18px;font-weight:600"/>
+              <input type="number" id="cqty-${i}" value="${esc(item.cantidad)}" min="0" step="0.01" placeholder="0" oninput="alCambiarCantCompra(${i},this.value)" style="font-size:18px;font-weight:600"/>
             </div>
             <div class="campo" style="margin-bottom:0">
               <label>Precio total ($)</label>
-              <input type="number" id="ctot-${i}" value="${item.total}" min="0" step="1" placeholder="0" oninput="alCambiarTotalCompra(${i},this.value)" style="font-size:18px;font-weight:600"/>
+              <input type="number" id="ctot-${i}" value="${esc(item.total)}" min="0" step="1" placeholder="0" oninput="alCambiarTotalCompra(${i},this.value)" style="font-size:18px;font-weight:600"/>
             </div>
           </div>
           <div class="hint gris" id="chint-${i}">${_hintCompra(i)}</div>

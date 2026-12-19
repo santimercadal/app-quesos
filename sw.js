@@ -1,8 +1,8 @@
 // Service Worker — App Quesos
 // Permite instalar la app en el celular y que funcione offline.
 
-const CACHE = 'quesos-v35';
-const ARCHIVOS = ['./', './index.html', './style.css', './iso.png', './js/vendor/supabase.js', './js/core.js', './js/ventas.js', './js/compras.js', './js/deudas.js', './js/catalogo.js', './js/reportes.js', './js/gestion.js', './js/extras.js', './js/tickets.js', './js/autocompletar.js', './js/uso.js', './js/init.js', './manifest.json', './logo-192.png', './logo-512.png'];
+const CACHE = 'quesos-v36';
+const ARCHIVOS = ['./', './index.html', './style.css', './iso.png', './js/vendor/supabase.js', './js/core.js', './js/ventas.js', './js/compras.js', './js/deudas.js', './js/catalogo.js', './js/reportes.js', './js/gestion.js', './js/extras.js', './js/tickets.js', './js/autocompletar.js', './js/uso.js', './js/boletas.js', './js/init.js', './manifest.json', './logo-192.png', './logo-512.png'];
 
 // Archivos de texto: son los únicos que comparamos para detectar una versión
 // nueva. Las imágenes se sirven del caché y se renuevan cuando sube CACHE.
@@ -38,8 +38,9 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
-  // Supabase (API y auth): siempre red, nunca se cachea
-  if (new URL(req.url).hostname.endsWith('.supabase.co')) return;
+  // Solo se cachea lo propio (mismo origen). Todo lo de afuera (Supabase API y
+  // auth, fuentes, CDNs) va directo a la red, sin pasar por el caché.
+  if (new URL(req.url).origin !== self.location.origin) return;
   e.respondWith(responder(req));
 });
 

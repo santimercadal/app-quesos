@@ -4,6 +4,8 @@
   <meta charset="UTF-8"/>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://yhqwauhketdyelusqkpi.supabase.co wss://yhqwauhketdyelusqkpi.supabase.co; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"/>
   <meta name="referrer" content="no-referrer"/>
+  <meta name="robots" content="noindex, nofollow"/>
+  <meta name="description" content="Gestión interna de Quesos Los Weys"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
   <!-- Color de la barra de estado del celular. Arranca en el crema del header;
        aplicarColorBarra() en js/core.js lo cambia al prender el modo noche. -->
@@ -53,6 +55,9 @@
     </button>
     <button class="sidebar-btn" id="nav-deudas" onclick="irASidebar('deudas')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg> Deudas
+    </button>
+    <button class="sidebar-btn" id="nav-boletas" onclick="irASidebar('boletas')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16a1 1 0 0 1 1 1v3a2 2 0 0 0 0 4v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3a2 2 0 0 0 0-4V7a1 1 0 0 1 1-1z"/><line x1="9" y1="6" x2="9" y2="18" stroke-dasharray="2 2"/></svg> Boletas
     </button>
     
     <div class="sidebar-divider"></div>
@@ -124,6 +129,7 @@
   </div>
   <div id="ventas-hoy-lista"></div>
   <button class="ver-todas" onclick="irA('historial')">Ver todas las ventas de la fecha <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg></button>
+  <button class="boletas-otros-dias" data-uso="inicio-buscar-boletas" onclick="irA('boletas')">Buscar boletas de otros días</button>
 </div>
 
 <!-- NUEVA VENTA (CARRITO) -->
@@ -346,6 +352,25 @@
   </div>
   <input type="text" id="buscar-historial" placeholder="Buscar en el historial..." autocomplete="off" oninput="filtrarHistorial(this.value)" style="margin-bottom:12px"/>
   <div id="cont-historial"><div class="vacio"><span class="ico">⏳</span>Cargando...</div></div>
+</div>
+
+<!-- BOLETAS: buscar una venta de cualquier día para volver a mandar su boleta -->
+<div class="pantalla" id="pantalla-boletas">
+  <div class="titulo-sec">Buscá una venta para volver a mandar su boleta</div>
+  <div class="b-buscador">
+    <input type="search" id="b-buscar" data-uso="boletas-buscar" placeholder="Cliente o n.º de venta" autocomplete="off" oninput="boletasEscribio()"/>
+    <button class="b-limpiar" id="b-limpiar" data-uso="boletas-borrar-busqueda" onclick="boletasLimpiar()" aria-label="Borrar búsqueda" style="display:none">&times;</button>
+  </div>
+  <div class="tabs b-chips" id="b-chips">
+    <button class="tab activo" data-b="todas" data-uso="boletas-periodo-todas" onclick="boletasChip('todas',this)">Todas</button>
+    <button class="tab" data-b="hoy" data-uso="boletas-periodo-hoy" onclick="boletasChip('hoy',this)">Hoy</button>
+    <button class="tab" data-b="ayer" data-uso="boletas-periodo-ayer" onclick="boletasChip('ayer',this)">Ayer</button>
+    <button class="tab" data-b="7" data-uso="boletas-periodo-7" onclick="boletasChip('7',this)">7 días</button>
+    <button class="tab" data-b="30" data-uso="boletas-periodo-30" onclick="boletasChip('30',this)">30 días</button>
+  </div>
+  <label class="b-dia-label" for="b-dia">Un día puntual</label>
+  <input type="date" id="b-dia" data-uso="boletas-dia-puntual" onchange="boletasDia(this.value)"/>
+  <div id="b-resultados"><div class="vacio"><span class="ico">⏳</span>Cargando...</div></div>
 </div>
 
 <!-- NAV BAR REMOVIDA A FAVOR DEL SIDEBAR -->
@@ -755,26 +780,29 @@
   <div class="modal">
     <div class="modal-titulo" id="cuenta-titulo">Cuenta</div>
     <input type="hidden" id="cuenta-nombre"/>
-    <!-- Saldo protagónico -->
-    <div id="cuenta-saldo-box" style="border-radius:var(--r-lg);padding:18px;display:flex;flex-direction:column;align-items:center;gap:4px;margin-bottom:14px;background:var(--gris-c)">
-      <span style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px" id="cuenta-saldo-label">Saldo</span>
-      <span style="font-size:34px;font-weight:800;letter-spacing:-.5px" id="cuenta-saldo"></span>
+    <!-- Resumen en una frase -->
+    <div id="cuenta-saldo-box" class="ec-resumen">
+      <div class="ec-frase" id="cuenta-saldo"></div>
+      <div class="ec-datos" id="cuenta-datos"></div>
     </div>
     <!-- Acción principal + secundaria -->
     <button class="btn btn-p" id="btn-cuenta-total" onclick="cuentaSaldarTotal()" style="margin-bottom:8px"></button>
-    <button class="btn btn-s" id="btn-cuenta-parcial" onclick="cuentaSaldarParcial()">Registrar pago parcial</button>
+    <button class="btn btn-s" id="btn-cuenta-parcial" onclick="cuentaSaldarParcial()" style="margin-bottom:8px">Registrar pago parcial</button>
+    <!-- Mandar el estado de cuenta -->
+    <div class="ec-envio">
+      <div class="ec-rotulo">¿Qué período mandar?</div>
+      <div id="cuenta-rango" class="fila ec-rango">
+        <button class="btn btn-s btn-sm ec-chip" data-r="mes" onclick="setCuentaRango('mes')">Mes actual</button>
+        <button class="btn btn-p btn-sm ec-chip" data-r="30d" onclick="setCuentaRango('30d')">30 días</button>
+        <button class="btn btn-s btn-sm ec-chip" data-r="todo" onclick="setCuentaRango('todo')">Todo</button>
+      </div>
+      <button class="btn btn-s ec-mandar" id="btn-ticket-cuenta" onclick="abrirSeleccion('cuenta')"><svg class="ico-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16a1 1 0 0 1 1 1v3a2 2 0 0 0 0 4v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3a2 2 0 0 0 0-4V7a1 1 0 0 1 1-1z"/><line x1="9" y1="6" x2="9" y2="18" stroke-dasharray="2 2"/></svg> Mandar estado de cuenta</button>
+    </div>
+    <button class="btn btn-s" id="btn-ver-boletas" onclick="cuentaVerBoletas()" style="margin-bottom:8px;display:none"><svg class="ico-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16a1 1 0 0 1 1 1v3a2 2 0 0 0 0 4v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3a2 2 0 0 0 0-4V7a1 1 0 0 1 1-1z"/><line x1="9" y1="6" x2="9" y2="18" stroke-dasharray="2 2"/></svg> Ver todas sus boletas</button>
+    <button class="btn btn-s" id="btn-registro-compras" onclick="abrirSeleccion('compra')" style="margin-bottom:12px;display:none"><svg class="ico-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg> Registro de compras (interno)</button>
     <div class="sep"></div>
     <!-- Movimientos -->
     <div id="cuenta-tabla" style="margin-bottom:14px"></div>
-    <!-- Comprobante -->
-    <div style="font-size:12px;color:var(--gris);font-weight:600;margin-bottom:6px">Comprobante · qué período viene tildado</div>
-    <div id="cuenta-rango" class="fila" style="gap:6px;margin-bottom:8px">
-      <button class="btn btn-s btn-sm" data-r="mes" onclick="setCuentaRango('mes')" style="flex:1">Mes actual</button>
-      <button class="btn btn-p btn-sm" data-r="30d" onclick="setCuentaRango('30d')" style="flex:1">30 días</button>
-      <button class="btn btn-s btn-sm" data-r="todo" onclick="setCuentaRango('todo')" style="flex:1">Todo</button>
-    </div>
-    <button class="btn btn-s" id="btn-ticket-cuenta" onclick="abrirSeleccion('cuenta')" style="margin-bottom:8px"><svg class="ico-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16a1 1 0 0 1 1 1v3a2 2 0 0 0 0 4v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-3a2 2 0 0 0 0-4V7a1 1 0 0 1 1-1z"/><line x1="9" y1="6" x2="9" y2="18" stroke-dasharray="2 2"/></svg> Estado de cuenta</button>
-    <button class="btn btn-s" id="btn-registro-compras" onclick="abrirSeleccion('compra')" style="margin-bottom:12px;display:none"><svg class="ico-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg> Registro de compras (interno)</button>
     <button class="btn btn-s" onclick="cerrarModal('modal-contacto')" style="margin-top:8px">Cerrar</button>
   </div>
 </div>
@@ -845,6 +873,7 @@
 <script src="js/tickets.js"></script>
 <script src="js/autocompletar.js"></script>
 <script src="js/uso.js"></script>
+<script src="js/boletas.js"></script>
 <script src="js/init.js"></script>
 </body>
 </html>
