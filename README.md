@@ -68,9 +68,7 @@ Entorno offline: `node tests/servidor_prueba.js` y abrir http://localhost:8001. 
 - **Tickets** (`js/tickets.js`): se dibujan en canvas y se comparten como PNG. El alto de cada bloque se mide antes de dibujar, para que los textos largos no se corten. `OCULTOS_LISTA_PRECIOS` define qué productos no salen en la lista de precios.
 - **Boletas** (`js/boletas.js`): se vuelven a dibujar desde la venta guardada (`app.pedidos` + `pedido_items`); no se guardan como imagen. Si la venta se edita después, la boleta muestra la versión editada. La unidad (kg/unidad) sale del catálogo actual. La búsqueda usa `buscarBoletas` (migración 18) y, hasta que se aplique, cae automáticamente a `getVentas` (últimos 365 días).
 
-## Migraciones pendientes de aplicar
+## Migraciones
 
-Las aplica el dueño en el SQL Editor de Supabase, en este orden (la app funciona antes y después):
-
-1. `17_emojis_lechon_pollo.sql`
-2. `18_buscar_boletas.sql`
+Todas las de `supabase/migrations/` (01 a 18) están aplicadas en producción; la 17 y la 18 se aplicaron el 20/12/2026.
+Las nuevas se aplican en orden en el SQL Editor de Supabase.
